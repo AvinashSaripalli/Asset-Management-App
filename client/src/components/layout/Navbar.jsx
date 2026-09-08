@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiMenu, FiBell, FiLogOut, FiUsers, FiCheck, FiChevronDown, FiShield } from 'react-icons/fi';
+import { FiMenu, FiBell, FiLogOut, FiUsers, FiCheck, FiChevronDown, FiShield, FiSearch } from 'react-icons/fi';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout, login } from '../../features/auth/authSlice';
