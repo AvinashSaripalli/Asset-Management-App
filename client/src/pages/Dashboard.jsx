@@ -278,14 +278,14 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Bento Navigation Grid (12 Modules) */}
+      {/* Bento Navigation Grid (10 Modules) */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Fixed Asset Lifecycle Hub (12 Modules)</h2>
+            <h2 className="text-base font-bold text-slate-900">Fixed Asset Lifecycle Hub (10 Enterprise Modules)</h2>
             <p className="text-xs text-slate-400">Direct access to every stage of your asset ecosystem</p>
           </div>
-          <span className="text-xs font-semibold text-indigo-600 font-mono">13 SCREENS INTEGRATED</span>
+          <span className="text-xs font-semibold text-indigo-600 font-mono">10 ENTERPRISE MODULES</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

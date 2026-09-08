@@ -24,7 +24,11 @@ import {
   FiPrinter,
   FiMaximize2,
   FiTag,
+  FiCopy,
+  FiCheck,
+  FiSidebar,
 } from 'react-icons/fi';
+import AssetQuickDrawer from '../components/assets/AssetQuickDrawer';
 import { formatCurrency, formatDate, downloadCSV } from '../utils/helpers';
 import { STATUS_COLORS } from '../utils/constants';
 import { assetStatusOptions } from '../utils/options';
@@ -62,6 +66,17 @@ export default function AssetList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [qrModalAsset, setQrModalAsset] = useState(null);
+  const [quickDrawerAsset, setQuickDrawerAsset] = useState(null);
+  const [copiedCode, setCopiedCode] = useState(null);
+
+  const copyCode = (code, e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    navigator.clipboard.writeText(code);
+    setCopiedCode(code);
+    toast.success(`Copied ${code} to clipboard`);
+    setTimeout(() => setCopiedCode(null), 2000);
+  };
 
   const debouncedSearch = useDebounce(search, 300);
   const canEdit = ['ADMIN', 'MANAGER', 'IT'].includes(user?.role);
@@ -310,9 +325,25 @@ export default function AssetList() {
                           <p className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
                             {asset.name}
                           </p>
-                          <p className="text-[11px] text-slate-400 font-mono">
-                            {asset.assetCode} • {asset.brand} {asset.model}
-                          </p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="text-[11px] text-slate-600 font-mono font-semibold">
+                              {asset.assetCode}
+                            </span>
+                            <button
+                              onClick={(e) => copyCode(asset.assetCode, e)}
+                              className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition-colors"
+                              title="Copy Asset Code"
+                            >
+                              {copiedCode === asset.assetCode ? (
+                                <FiCheck className="text-emerald-600 text-xs" />
+                              ) : (
+                                <FiCopy className="text-[10px]" />
+                              )}
+                            </button>
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              • {asset.brand} {asset.model}
+                            </span>
+                          </div>
                         </div>
                       </Link>
                     </td>
@@ -338,6 +369,15 @@ export default function AssetList() {
                       <span className="text-[10px] text-slate-400 block mt-0.5">Condition: {asset.condition}</span>
                     </td>
                     <td className="px-5 py-3.5 text-right space-x-1 whitespace-nowrap">
+                      {/* Quick Preview Drawer Button */}
+                      <button
+                        onClick={() => setQuickDrawerAsset(asset)}
+                        className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        title="Open Quick Preview Drawer"
+                      >
+                        <FiSidebar />
+                      </button>
+
                       {/* QR Tag Modal Button */}
                       <button
                         onClick={() => setQrModalAsset(asset)}
@@ -470,6 +510,13 @@ export default function AssetList() {
           </div>
         </div>
       )}
+
+      {/* Quick Preview Slide-Over Drawer */}
+      <AssetQuickDrawer
+        asset={quickDrawerAsset}
+        isOpen={Boolean(quickDrawerAsset)}
+        onClose={() => setQuickDrawerAsset(null)}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

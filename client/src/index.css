@@ -70,11 +70,23 @@
   .card {
     @apply bg-white rounded-2xl shadow-sm border border-slate-200/80;
   }
+  .glass-card {
+    @apply bg-white/80 backdrop-blur-xl border border-white/60 shadow-sm shadow-slate-200/50 rounded-2xl;
+  }
+  .glass-panel-dark {
+    @apply bg-slate-900/90 backdrop-blur-xl border border-slate-800/80 text-white rounded-2xl;
+  }
   .badge {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold;
+  }
+  .status-dot {
+    @apply w-2 h-2 rounded-full inline-block flex-shrink-0;
   }
   .card-hover {
-    @apply transition-all duration-200 hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5;
+    @apply transition-all duration-300 hover:shadow-card-hover hover:border-slate-300 hover:-translate-y-1;
+  }
+  .table-row-hover {
+    @apply transition-colors duration-150 hover:bg-indigo-50/40;
   }
 }
 
