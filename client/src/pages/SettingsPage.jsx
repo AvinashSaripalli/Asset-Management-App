@@ -21,7 +21,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
 
   const [defaultCurrency, setDefaultCurrency] = useState('INR');
-  const [qrBaseUrl, setQrBaseUrl] = useState('http://localhost:5173/asset-view');
+  const [qrBaseUrl, setQrBaseUrl] = useState('http://localhost:5174/asset-view');
   const [companies, setCompanies] = useState([]);
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
@@ -32,7 +32,7 @@ export default function SettingsPage() {
       const res = await API.get('/settings');
       const val = res.data.data || {};
       setDefaultCurrency(val.defaultCurrency || 'INR');
-      setQrBaseUrl(val.qrBaseUrl || 'http://localhost:5173/asset-view');
+      setQrBaseUrl(val.qrBaseUrl || 'http://localhost:5174/asset-view');
       setCompanies(val.companies || []);
     } catch (err) {
       toast.error('Failed to load settings');

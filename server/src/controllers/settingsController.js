@@ -9,7 +9,7 @@ export const getSettings = async (req, res, next) => {
 
     const defaultVal = {
       defaultCurrency: 'INR',
-      qrBaseUrl: 'http://localhost:5173/asset-view',
+      qrBaseUrl: 'http://localhost:5174/asset-view',
       companies: [
         { code: 'KNPL', name: 'KN Prime Limited (HQ Mumbai)' },
         { code: 'KNPL-BLR', name: 'KN Technologies Bangalore' },
