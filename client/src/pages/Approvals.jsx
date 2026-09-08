@@ -22,7 +22,7 @@ import {
   FiX,
   FiBox,
 } from 'react-icons/fi';
-import { formatDate } from '../utils/helpers';
+import { formatDate, formatCurrency } from '../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function Approvals() {
@@ -304,7 +304,7 @@ export default function Approvals() {
                       <td className="px-6 py-4 font-mono font-bold text-slate-900">{r.ticketNumber}</td>
                       <td className="px-6 py-4 font-semibold text-slate-900">{r.asset?.name}</td>
                       <td className="px-6 py-4 text-slate-600 max-w-xs truncate">{r.issueDescription}</td>
-                      <td className="px-6 py-4 font-bold text-slate-900">₹{Number(r.estimatedCost || 0).toLocaleString()}</td>
+                      <td className="px-6 py-4 font-bold text-slate-900">{formatCurrency(r.estimatedCost || 0, r.currency)}</td>
                       <td className="px-6 py-4">
                         <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-amber-100 text-amber-800">
                           {r.status.replace('_', ' ')}

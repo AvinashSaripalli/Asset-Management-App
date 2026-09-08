@@ -13,7 +13,7 @@ export default function RequestHistoryTimeline({ history = [] }) {
   return (
     <ol className="relative border-l border-slate-200 ml-3 space-y-4">
       {history.map((item) => (
-        <li key={item.id} className="ml-6">
+        <li key={item.id} className="relative ml-6">
           <span className="absolute -left-[7px] mt-1.5 w-3.5 h-3.5 rounded-full bg-indigo-500 border-2 border-white shadow" />
           <p className="text-sm text-slate-700">{item.description}</p>
           <p className="text-xs text-slate-400 mt-0.5">

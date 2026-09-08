@@ -214,7 +214,7 @@ export default function ReportsPage() {
                         {r.purchaseDate ? new Date(r.purchaseDate).toLocaleDateString() : '—'}
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-slate-900">
-                        ₹{Number(r.cost || 0).toLocaleString()}
+                        {formatCurrency(r.cost || 0, r.currency)}
                       </td>
                     </tr>
                   ))}
@@ -341,7 +341,7 @@ export default function ReportsPage() {
                         <div className="text-[11px] text-slate-400 font-mono">{r.assetCode}</div>
                       </td>
                       <td className="py-3 px-4 text-slate-700 font-medium">{r.ageInYears}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-900">₹{r.cost.toLocaleString()}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-900">{formatCurrency(r.cost, r.currency)}</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
                           <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden max-w-[100px]">
@@ -351,12 +351,12 @@ export default function ReportsPage() {
                             />
                           </div>
                           <span className="text-slate-500 text-[11px]">
-                            ₹{r.depreciation.toLocaleString()} ({r.depreciationPercent}%)
+                            {formatCurrency(r.depreciation, r.currency)} ({r.depreciationPercent}%)
                           </span>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-emerald-700">
-                        ₹{r.estimatedValue.toLocaleString()}
+                        {formatCurrency(r.estimatedValue, r.currency)}
                       </td>
                     </tr>
                   ))}
@@ -392,7 +392,7 @@ export default function ReportsPage() {
                         <div>Req: {r.requestedBy}</div>
                         <div className="text-slate-400">{r.approvedBy}</div>
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-800">₹{r.salvageValue.toLocaleString()}</td>
+                      <td className="py-3 px-4 font-bold text-slate-800">{formatCurrency(r.salvageValue, r.currency)}</td>
                       <td className="py-3 px-4 text-right">
                         <span className="px-2 py-0.5 rounded-full font-bold text-[10px] bg-slate-100 text-slate-800">
                           {r.status}

@@ -13,6 +13,7 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import { formatCurrency } from '../utils/helpers';
 
 export default function DisposalPage() {
   const { user } = useSelector((state) => state.auth);
@@ -190,7 +191,7 @@ export default function DisposalPage() {
                         {d.method}
                       </span>
                       <div className="text-[11px] text-slate-600 mt-0.5">
-                        Salvage: ₹{Number(d.actualSalvageValue || d.estimatedSalvageValue || 0).toLocaleString()}
+                        Salvage: {formatCurrency(d.actualSalvageValue || d.estimatedSalvageValue || 0, d.asset?.currency)}
                       </div>
                     </td>
                     <td className="py-3 px-4">
@@ -267,7 +268,7 @@ export default function DisposalPage() {
                   <option value="">-- Choose Asset from Register --</option>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.assetCode} - {a.name} ({a.company} • Cost: ₹{Number(a.purchasePrice || 0).toLocaleString()})
+                      {a.assetCode} - {a.name} ({a.company} • Cost: {formatCurrency(a.purchasePrice || 0, a.currency)})
                     </option>
                   ))}
                 </select>
@@ -279,7 +280,7 @@ export default function DisposalPage() {
                       Tag: {selectedAsset.tagNumber} • Status: {selectedAsset.status} • Condition: {selectedAsset.condition}
                     </p>
                     <p className="text-rose-800 font-semibold">
-                      Book Purchase Price: ₹{Number(selectedAsset.purchasePrice || 0).toLocaleString()}
+                      Book Purchase Price: {formatCurrency(selectedAsset.purchasePrice || 0, selectedAsset.currency)}
                     </p>
                   </div>
                 )}
@@ -354,7 +355,7 @@ export default function DisposalPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Salvage Value:</span>
-                    <span className="font-bold text-slate-900">₹{Number(estimatedSalvageValue || 0).toLocaleString()}</span>
+                    <span className="font-bold text-slate-900">{formatCurrency(estimatedSalvageValue || 0, selectedAsset?.currency)}</span>
                   </div>
                   <div className="pt-2 border-t border-slate-200">
                     <span className="text-slate-500 block mb-1">Reason:</span>

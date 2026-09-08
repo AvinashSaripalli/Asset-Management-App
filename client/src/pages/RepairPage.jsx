@@ -16,6 +16,7 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import { formatCurrency } from '../utils/helpers';
 
 export default function RepairPage() {
   const { user } = useSelector((state) => state.auth);
@@ -247,7 +248,7 @@ export default function RepairPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">
-                        ₹{Number(r.actualCost || r.estimatedCost || 0).toLocaleString()}
+                        {formatCurrency(r.actualCost || r.estimatedCost || 0, r.asset?.currency)}
                       </div>
                       <div className="text-[11px] text-slate-500">{r.vendor || 'Authorized Service'}</div>
                     </td>
@@ -500,7 +501,7 @@ export default function RepairPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Estimated Cost:</span>
-                    <span className="font-bold text-slate-900">₹{Number(estimatedCost || 0).toLocaleString()}</span>
+                    <span className="font-bold text-slate-900">{formatCurrency(estimatedCost || 0, selectedAsset?.currency)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Priority:</span>
