@@ -301,13 +301,13 @@ export default function AssetQuickDrawer({ asset, isOpen, onClose }) {
               <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">
                 <p className="text-[10px] text-slate-400 uppercase font-semibold">Purchase Price</p>
                 <p className="font-bold text-slate-900 dark:text-white text-sm">
-                  {formatCurrency(asset.purchasePrice || 0)}
+                  {formatCurrency(asset.purchasePrice || 0, asset.currency)}
                 </p>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">
                 <p className="text-[10px] text-slate-400 uppercase font-semibold">Book / Current Value</p>
                 <p className="font-bold text-indigo-600 dark:text-indigo-400 text-sm">
-                  {formatCurrency(asset.currentValue || asset.purchasePrice || 0)}
+                  {formatCurrency(asset.currentValue || asset.purchasePrice || 0, asset.currency)}
                 </p>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">

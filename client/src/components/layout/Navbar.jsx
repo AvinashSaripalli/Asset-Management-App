@@ -68,14 +68,14 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
         {/* Command Palette Trigger */}
         <button
           onClick={onOpenCommandPalette}
-          className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 hover:bg-slate-100/90 text-xs text-slate-400 hover:text-slate-600 transition-all shadow-2xs w-48 lg:w-64 justify-between group"
+          className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 hover:bg-slate-100/90 text-xs text-slate-400 hover:text-slate-600 transition-all shadow-sm w-48 lg:w-64 justify-between group"
           title="Press Ctrl + K to launch Command Palette"
         >
           <span className="flex items-center gap-2 truncate">
             <FiSearch className="text-slate-400 group-hover:text-indigo-600 transition-colors" />
             <span className="truncate">Command search...</span>
           </span>
-          <kbd className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 shadow-2xs">
+          <kbd className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 shadow-sm">
             Ctrl K
           </kbd>
         </button>
@@ -83,8 +83,9 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
         {/* Notifications / Approvals Bell */}
         <button
           onClick={() => navigate('/approvals')}
-          className="relative p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition-colors"
+          className="relative p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors"
           title="Approvals Center & Notifications"
+          aria-label="View approvals and notifications"
         >
           <FiBell className="text-lg" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" />

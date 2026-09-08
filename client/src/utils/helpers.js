@@ -1,8 +1,10 @@
-export const formatCurrency = (value) => {
+export const formatCurrency = (value, currency = 'INR') => {
   const num = Number(value || 0);
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency,
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
   }).format(num);
 };
 

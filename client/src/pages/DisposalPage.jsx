@@ -12,6 +12,7 @@ import {
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function DisposalPage() {
   const { user } = useSelector((state) => state.auth);
@@ -136,7 +137,7 @@ export default function DisposalPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Fixed Asset Disposal Register</h1>
             <p className="text-xs text-slate-500">
-              Retire assets via Scrap, Sale, Donation or Write-off with Manager $\to$ IT dual sign-off.
+              Retire assets via Scrap, Sale, Donation or Write-off with Manager → IT dual sign-off.
             </p>
           </div>
         </div>
@@ -158,11 +159,11 @@ export default function DisposalPage() {
           <Spinner size="lg" />
         </div>
       ) : disposals.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiTrash2 className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No disposal records found</p>
-          <p className="text-xs text-slate-400 mt-1">Decommission obsolete or damaged equipment through this compliant workflow.</p>
-        </div>
+        <EmptyState
+          icon={FiTrash2}
+          title="No disposal records found"
+          message="Decommission obsolete or damaged equipment through this compliant workflow."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">

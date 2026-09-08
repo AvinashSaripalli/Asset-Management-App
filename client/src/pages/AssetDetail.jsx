@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchAssetById, deleteAsset, clearSelected } from '../features/assets/assetSlice';
 import { createMaintenance } from '../features/maintenance/maintenanceSlice';
 import Modal from '../components/common/Modal';
+import QRCodeModal from '../components/assets/QRCodeModal';
 import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { SkeletonCard } from '../components/common/Skeleton';
@@ -22,12 +23,9 @@ import {
   FiCalendar,
   FiShield,
   FiMaximize2,
-  FiPrinter,
   FiRepeat,
   FiUserCheck,
   FiCpu,
-  FiHardDrive,
-  FiActivity,
 } from 'react-icons/fi';
 
 export default function AssetDetail() {
@@ -215,17 +213,17 @@ export default function AssetDetail() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Purchase Cost</span>
                 <span className="font-bold text-slate-900">
-                  {selectedAsset.currency || 'INR'} {formatCurrency(selectedAsset.purchasePrice)}
+                  {formatCurrency(selectedAsset.purchasePrice, selectedAsset.currency)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Current Book Value</span>
-                <span className="font-bold text-emerald-600">{formatCurrency(selectedAsset.currentValue)}</span>
+                <span className="font-bold text-emerald-600">{formatCurrency(selectedAsset.currentValue, selectedAsset.currency)}</span>
               </div>
               <div className="border-t border-slate-100 pt-3">
                 <div className="flex justify-between items-center mb-1.5">
                   <span className="text-slate-500">Depreciation</span>
-                  <span className="font-bold text-rose-600">-{formatCurrency(currentDepreciation)}</span>
+                  <span className="font-bold text-rose-600">-{formatCurrency(currentDepreciation, selectedAsset.currency)}</span>
                 </div>
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div
@@ -354,7 +352,7 @@ export default function AssetDetail() {
                         <td className="px-6 py-3 font-medium text-slate-800">{m.description}</td>
                         <td className="px-6 py-3 text-slate-500">{m.performedBy || 'Technician'}</td>
                         <td className="px-6 py-3 text-right font-bold text-slate-900">
-                          ₹{Number(m.cost || 0).toLocaleString()}
+                          {formatCurrency(m.cost)}
                         </td>
                       </tr>
                     ))}
@@ -369,57 +367,7 @@ export default function AssetDetail() {
       </div>
 
       {/* QR Modal */}
-      {qrModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 border border-slate-200 text-center text-xs">
-            <div className="border-b border-slate-100 pb-2 flex justify-between items-center">
-              <h3 className="font-bold text-slate-900 text-sm">Asset Scannable QR Tag</h3>
-              <button onClick={() => setQrModalOpen(false)} className="text-slate-400 text-xl font-bold">
-                &times;
-              </button>
-            </div>
-
-            <div className="p-4 border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50 space-y-3">
-              <div className="bg-slate-900 text-white p-2 rounded-xl">
-                <p className="font-black tracking-widest text-[11px] uppercase">{selectedAsset.company || 'KN PRIME LIMITED'}</p>
-                <p className="text-[9px] text-slate-300">ENTERPRISE PROPERTY</p>
-              </div>
-
-              <div className="flex justify-center my-2">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-                    `${window.location.origin}/asset-view/${selectedAsset.assetCode}`
-                  )}`}
-                  alt="Asset QR"
-                  className="w-36 h-36 border border-slate-200 p-1.5 bg-white rounded-xl shadow-sm"
-                />
-              </div>
-
-              <div className="font-mono space-y-0.5">
-                <p className="font-black text-sm text-slate-900">{selectedAsset.assetCode}</p>
-                <p className="text-[10px] text-slate-600 font-bold">{selectedAsset.tagNumber}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-2">
-              <a
-                href={`/asset-view/${selectedAsset.assetCode}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-indigo-600 font-semibold text-xs hover:underline"
-              >
-                Open Audit View $\to$
-              </a>
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-semibold flex items-center gap-1.5"
-              >
-                <FiPrinter /> Print Physical Tag
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <QRCodeModal asset={qrModalOpen ? selectedAsset : null} onClose={() => setQrModalOpen(false)} />
 
       {/* Maintenance Modal */}
       <Modal

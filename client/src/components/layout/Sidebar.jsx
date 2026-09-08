@@ -141,7 +141,7 @@ export default function Sidebar({ user }) {
                     <NavLink
                       to={item.to}
                       className={({ isActive }) =>
-                        `group flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 ${
+                        `group relative flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 ${
                           collapsed ? 'justify-center px-2' : ''
                         } ${
                           isActive
@@ -151,8 +151,17 @@ export default function Sidebar({ user }) {
                       }
                       title={collapsed ? item.label : undefined}
                     >
-                      <item.icon className="text-base flex-shrink-0 group-hover:scale-110 transition-transform" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {({ isActive }) => (
+                        <>
+                          <span
+                            className={`absolute left-0.5 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full bg-white/90 transition-opacity duration-150 ${
+                              isActive ? 'opacity-100' : 'opacity-0'
+                            }`}
+                          />
+                          <item.icon className="text-base flex-shrink-0 group-hover:scale-110 transition-transform" />
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 ))}

@@ -14,6 +14,7 @@ import {
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function ReportsPage() {
   const [activeReport, setActiveReport] = useState('register');
@@ -178,10 +179,11 @@ export default function ReportsPage() {
           <Spinner size="lg" />
         </div>
       ) : filteredData.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiFileText className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No report records found</p>
-        </div>
+        <EmptyState
+          icon={FiFileText}
+          title="No report records found"
+          message="Try adjusting the report type or filters above."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -297,7 +299,7 @@ export default function ReportsPage() {
                       </td>
                       <td className="py-3 px-4 text-slate-700">{r.vendor}</td>
                       <td className="py-3 px-4 text-slate-600">
-                        {r.warrantyStart ? new Date(r.warrantyStart).toLocaleDateString() : '—'} $\to${' '}
+                        {r.warrantyStart ? new Date(r.warrantyStart).toLocaleDateString() : '—'} →{' '}
                         {r.warrantyEnd ? new Date(r.warrantyEnd).toLocaleDateString() : '—'}
                       </td>
                       <td className="py-3 px-4 text-slate-600">

@@ -50,8 +50,8 @@ const extraFieldKeys = [
 ];
 
 const inputCls = 'input pl-10';
-const rawInputCls = 'input';
-const plainInput = 'input';
+const rawInputCls = 'input pl-10';
+const plainInput = 'input pl-10';
 
 const currencyOptions = ['INR', 'USD', 'EUR', 'GBP'];
 
@@ -992,7 +992,7 @@ export default function AssetForm() {
                 name="accessories"
                 value={formData.accessories}
                 onChange={handleChange}
-                className={plainInput}
+                className="input"
                 rows="3"
                 placeholder="Comma or newline separated, e.g. Laptop Bag, Adapter, Mouse"
               />
@@ -1003,7 +1003,7 @@ export default function AssetForm() {
                 name="remarks"
                 value={formData.remarks}
                 onChange={handleChange}
-                className={plainInput}
+                className="input"
                 rows="4"
                 placeholder="Any additional notes about this asset..."
               />

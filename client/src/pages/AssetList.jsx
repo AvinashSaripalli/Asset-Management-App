@@ -8,6 +8,7 @@ import PageHeader from '../components/common/PageHeader';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import Pagination from '../components/common/Pagination';
 import { SkeletonTable } from '../components/common/Skeleton';
 import {
   FiBox,
@@ -17,11 +18,8 @@ import {
   FiEye,
   FiDownload,
   FiSearch,
-  FiChevronLeft,
-  FiChevronRight,
   FiTool,
   FiRepeat,
-  FiPrinter,
   FiMaximize2,
   FiTag,
   FiCopy,
@@ -29,6 +27,7 @@ import {
   FiSidebar,
 } from 'react-icons/fi';
 import AssetQuickDrawer from '../components/assets/AssetQuickDrawer';
+import QRCodeModal from '../components/assets/QRCodeModal';
 import { formatCurrency, formatDate, downloadCSV } from '../utils/helpers';
 import { STATUS_COLORS } from '../utils/constants';
 import { assetStatusOptions } from '../utils/options';
@@ -357,9 +356,9 @@ export default function AssetList() {
                     </td>
                     <td className="px-5 py-3.5">
                       <p className="font-bold text-slate-900">
-                        {asset.currency || 'INR'} {Number(asset.purchasePrice || 0).toLocaleString()}
+                        {formatCurrency(asset.purchasePrice, asset.currency)}
                       </p>
-                      <p className="text-[10px] text-slate-400">Current: ₹{Number(asset.currentValue || 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-slate-400">Current: {formatCurrency(asset.currentValue, asset.currency)}</p>
                     </td>
                     <td className="px-5 py-3.5">
                       <span className={`badge ${STATUS_COLORS[asset.status] || 'bg-slate-100 text-slate-600'}`}>
@@ -424,92 +423,16 @@ export default function AssetList() {
       </div>
 
       {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 text-xs">
-          <p className="text-slate-500">
-            Showing page <span className="font-semibold text-slate-700">{pagination.page}</span> of{' '}
-            <span className="font-semibold text-slate-700">{pagination.totalPages}</span> ·{' '}
-            {pagination.total} assets total
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setPage(Math.max(1, page - 1))}
-              disabled={page === 1}
-              className="btn-secondary !px-2.5 !py-1.5 disabled:opacity-40"
-              aria-label="Previous page"
-            >
-              <FiChevronLeft />
-            </button>
-            <span className="px-3 py-1.5 font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl">
-              {pagination.page} / {pagination.totalPages}
-            </span>
-            <button
-              onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
-              disabled={page === pagination.totalPages}
-              className="btn-secondary !px-2.5 !py-1.5 disabled:opacity-40"
-              aria-label="Next page"
-            >
-              <FiChevronRight />
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={setPage}
+        label="assets"
+      />
 
       {/* QR Code Inspection Modal */}
-      {qrModalAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 border border-slate-200 text-center text-xs">
-            <div className="border-b border-slate-100 pb-2 flex justify-between items-center">
-              <h3 className="font-bold text-slate-900 text-sm">Physical Asset Tag (QR)</h3>
-              <button onClick={() => setQrModalAsset(null)} className="text-slate-400 text-xl font-bold">
-                &times;
-              </button>
-            </div>
-
-            {/* Printable Tag Preview */}
-            <div className="p-4 border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50 space-y-3">
-              <div className="bg-slate-900 text-white p-2 rounded-xl">
-                <p className="font-black tracking-widest text-[11px] uppercase">{qrModalAsset.company || 'KN PRIME LIMITED'}</p>
-                <p className="text-[9px] text-slate-300">ENTERPRISE FIXED ASSET PROPERTY</p>
-              </div>
-
-              <div className="flex justify-center my-2">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-                    `${window.location.origin}/asset-view/${qrModalAsset.assetCode}`
-                  )}`}
-                  alt="Asset QR"
-                  className="w-36 h-36 border border-slate-200 p-1.5 bg-white rounded-xl shadow-sm"
-                />
-              </div>
-
-              <div className="font-mono space-y-0.5">
-                <p className="font-black text-sm text-slate-900">{qrModalAsset.assetCode}</p>
-                <p className="text-[10px] text-slate-600 font-bold">{qrModalAsset.tagNumber}</p>
-                <p className="text-[10px] text-slate-500 truncate">{qrModalAsset.name}</p>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-2">
-              <a
-                href={`/asset-view/${qrModalAsset.assetCode}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-indigo-600 font-semibold text-xs hover:underline"
-              >
-                Open Audit View $\to$
-              </a>
-
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-semibold flex items-center gap-1.5"
-              >
-                <FiPrinter /> Print Physical Tag
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <QRCodeModal asset={qrModalAsset} onClose={() => setQrModalAsset(null)} />
 
       {/* Quick Preview Slide-Over Drawer */}
       <AssetQuickDrawer

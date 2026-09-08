@@ -13,6 +13,7 @@ import {
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function ReturnPage() {
   const { user } = useSelector((state) => state.auth);
@@ -155,7 +156,7 @@ export default function ReturnPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Asset Return Management</h1>
             <p className="text-xs text-slate-500">
-              HR-initiated asset return $\to$ IT physical inspection $\to$ HR final sign-off (damaged assets auto-route to repair)
+              HR-initiated asset return → IT physical inspection → HR final sign-off (damaged assets auto-route to repair)
             </p>
           </div>
         </div>
@@ -198,11 +199,11 @@ export default function ReturnPage() {
           <Spinner size="lg" />
         </div>
       ) : filteredReturns.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiCornerDownLeft className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No return requests found</p>
-          <p className="text-xs text-slate-400 mt-1">HR can initiate an asset recovery when an employee changes role or project.</p>
-        </div>
+        <EmptyState
+          icon={FiCornerDownLeft}
+          title="No return requests found"
+          message="HR can initiate an asset recovery when an employee changes role or project."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">

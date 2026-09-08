@@ -4,7 +4,8 @@ import { fetchAuditLogs } from '../features/audit/auditSlice';
 import PageHeader from '../components/common/PageHeader';
 import EmptyState from '../components/common/EmptyState';
 import { SkeletonTable } from '../components/common/Skeleton';
-import { FiFileText, FiShield, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiFileText, FiShield } from 'react-icons/fi';
+import Pagination from '../components/common/Pagination';
 import { formatDateTime } from '../utils/helpers';
 import { ACTION_COLORS } from '../utils/constants';
 
@@ -132,33 +133,13 @@ export default function AuditLogPage() {
         )}
       </div>
 
-      {pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4">
-          <p className="text-sm text-slate-500">
-            Page <span className="font-medium text-slate-700">{pagination.page}</span> of{' '}
-            <span className="font-medium text-slate-700">{pagination.totalPages}</span>
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPage(Math.max(1, page - 1))}
-              disabled={page === 1}
-              className="btn-secondary !px-3 disabled:opacity-40"
-            >
-              <FiChevronLeft />
-            </button>
-            <span className="px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl">
-              {pagination.page} / {pagination.totalPages}
-            </span>
-            <button
-              onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
-              disabled={page === pagination.totalPages}
-              className="btn-secondary !px-3 disabled:opacity-40"
-            >
-              <FiChevronRight />
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={setPage}
+        label="entries"
+      />
     </div>
   );
 }

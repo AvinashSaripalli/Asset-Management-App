@@ -12,6 +12,7 @@ import {
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function CompanyTransferPage() {
   const { user } = useSelector((state) => state.auth);
@@ -127,7 +128,7 @@ export default function CompanyTransferPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Inter-Company Asset Transfer</h1>
             <p className="text-xs text-slate-500">
-              Move assets between legal entities with Manager $\to$ HR sign-off. Re-issues new Asset ID and Tag upon completion.
+              Move assets between legal entities with Manager → HR sign-off. Re-issues new Asset ID and Tag upon completion.
             </p>
           </div>
         </div>
@@ -146,11 +147,11 @@ export default function CompanyTransferPage() {
           <Spinner size="lg" />
         </div>
       ) : transfers.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiRepeat className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No inter-company transfers found</p>
-          <p className="text-xs text-slate-400 mt-1">Move company assets across entities like KNPL, KNPL-BLR, KNPL-HYD.</p>
-        </div>
+        <EmptyState
+          icon={FiRepeat}
+          title="No inter-company transfers found"
+          message="Move company assets across entities like KNPL, KNPL-BLR, KNPL-HYD."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -158,7 +159,7 @@ export default function CompanyTransferPage() {
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
                 <tr>
                   <th className="py-3 px-4">Transfer # & Asset</th>
-                  <th className="py-3 px-4">Origin $\to$ Destination</th>
+                  <th className="py-3 px-4">Origin → Destination</th>
                   <th className="py-3 px-4">Reason & Initiator</th>
                   <th className="py-3 px-4">New Asset Tag</th>
                   <th className="py-3 px-4">Status</th>

@@ -426,7 +426,7 @@ export default function Approvals() {
                   <tr>
                     <th className="px-6 py-3.5">Transfer #</th>
                     <th className="px-6 py-3.5">Asset</th>
-                    <th className="px-6 py-3.5">Origin $\to$ Destination</th>
+                    <th className="px-6 py-3.5">Origin → Destination</th>
                     <th className="px-6 py-3.5">Status</th>
                     <th className="px-6 py-3.5 text-right">Fast Actions</th>
                   </tr>
@@ -436,7 +436,7 @@ export default function Approvals() {
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="px-6 py-4 font-mono font-bold text-slate-900">{t.transferNumber}</td>
                       <td className="px-6 py-4 font-semibold text-slate-900">{t.asset?.name}</td>
-                      <td className="px-6 py-4 font-bold text-indigo-700">{t.sourceCompany} $\to$ {t.destinationCompany}</td>
+                      <td className="px-6 py-4 font-bold text-indigo-700">{t.sourceCompany} → {t.destinationCompany}</td>
                       <td className="px-6 py-4">
                         <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-amber-100 text-amber-800">
                           {t.status.replace('_', ' ')}

@@ -15,6 +15,7 @@ import {
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function RepairPage() {
   const { user } = useSelector((state) => state.auth);
@@ -162,7 +163,7 @@ export default function RepairPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Repair Workflow Engine</h1>
             <p className="text-xs text-slate-500">
-              Structured 3-step intake followed by Manager $\to$ Accounts $\to$ IT approval pipeline
+              Structured 3-step intake followed by Manager → Accounts → IT approval pipeline
             </p>
           </div>
         </div>
@@ -208,11 +209,11 @@ export default function RepairPage() {
           <Spinner size="lg" />
         </div>
       ) : filteredRepairs.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiTool className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No repair tickets in this view</p>
-          <p className="text-xs text-slate-400 mt-1">Raise a repair request for any faulty or damaged equipment.</p>
-        </div>
+        <EmptyState
+          icon={FiTool}
+          title="No repair tickets in this view"
+          message="Raise a repair request for any faulty or damaged equipment."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
@@ -519,7 +520,7 @@ export default function RepairPage() {
                   </div>
                 </div>
                 <div className="p-2.5 bg-blue-50 text-blue-800 border border-blue-200 rounded-xl text-[11px]">
-                  📌 <strong>Workflow Chain:</strong> Manager Approval $\to$ Accounts Cost Review $\to$ IT Repair Execution.
+                  📌 <strong>Workflow Chain:</strong> Manager Approval → Accounts Cost Review → IT Repair Execution.
                 </div>
               </div>
             )}

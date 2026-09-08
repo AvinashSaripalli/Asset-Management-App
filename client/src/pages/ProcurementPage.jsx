@@ -15,6 +15,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
+import EmptyState from '../components/common/EmptyState';
 
 export default function ProcurementPage() {
   const { user } = useSelector((state) => state.auth);
@@ -154,11 +155,11 @@ export default function ProcurementPage() {
           <Spinner size="lg" />
         </div>
       ) : filteredOrders.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-          <FiShoppingCart className="mx-auto text-4xl text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No procurement orders found</p>
-          <p className="text-xs text-slate-400 mt-1">Orders flow here when new purchase requests are raised or stock checks fail.</p>
-        </div>
+        <EmptyState
+          icon={FiShoppingCart}
+          title="No procurement orders found"
+          message="Orders flow here when new purchase requests are raised or stock checks fail."
+        />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
