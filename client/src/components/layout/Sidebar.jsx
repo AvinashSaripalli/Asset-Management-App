@@ -12,8 +12,6 @@ import {
   FiRepeat,
   FiUserCheck,
   FiTrash2,
-  FiUserPlus,
-  FiUserMinus,
   FiBarChart2,
   FiFileText,
   FiFolder,
@@ -54,13 +52,6 @@ const navSections = [
       { to: '/transfers/company', icon: FiRepeat, label: 'Inter-Company Transfer', roles: ['ADMIN', 'IT', 'MANAGER', 'HR'] },
       { to: '/transfers/user', icon: FiUserCheck, label: 'User Transfer', roles: ['ADMIN', 'IT'] },
       { to: '/disposals', icon: FiTrash2, label: 'Disposal', roles: ['ADMIN', 'IT', 'MANAGER'] },
-    ],
-  },
-  {
-    title: 'People Lifecycle',
-    items: [
-      { to: '/onboarding', icon: FiUserPlus, label: 'Employee Onboarding', roles: ['ADMIN', 'HR', 'IT'] },
-      { to: '/exit', icon: FiUserMinus, label: 'Employee Exit', roles: ['ADMIN', 'HR', 'IT'] },
     ],
   },
   {

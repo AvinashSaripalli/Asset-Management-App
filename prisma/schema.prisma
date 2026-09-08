@@ -120,19 +120,6 @@ enum DisposalMethod {
   WRITE_OFF
 }
 
-enum OnboardingStatus {
-  pending
-  in_progress
-  completed
-  rejected
-}
-
-enum ExitStatus {
-  pending
-  in_progress
-  completed
-  rejected
-}
 
 enum PriorityLevel {
   LOW
@@ -170,9 +157,6 @@ model User {
   employeeReturns        ReturnRequest[]       @relation("ReturnEmployee")
   createdTransfers       CompanyTransfer[]     @relation("TransferRequester")
   createdDisposals       DisposalRequest[]     @relation("DisposalRequester")
-  createdOnboardings     OnboardingRequest[]   @relation("OnboardingRequester")
-  createdExits           ExitRequest[]         @relation("ExitRequester")
-  employeeExits          ExitRequest[]         @relation("ExitEmployee")
   uploadedDocuments      AssetDocument[]       @relation("DocumentUploader")
 }
 
@@ -252,7 +236,6 @@ model Asset {
   companyTransfers     CompanyTransfer[]
   disposals            DisposalRequest[]
   returnItems          ReturnItem[]
-  exitAssetCollections ExitAssetCollection[]
   documents            AssetDocument[]
 }
 
@@ -525,89 +508,6 @@ model DisposalRequest {
   updatedAt             DateTime       @updatedAt
 
   @@index([status])
-  @@index([assetId])
-}
-
-model OnboardingRequest {
-  id                    String           @id @default(uuid())
-  employeeName          String
-  email                 String
-  phone                 String?
-  department            String
-  designation           String
-  location              String?
-  joiningDate           DateTime
-  company               String           @default("KNPL")
-  managerName           String?
-  hrNotes               String?
-
-  createSystemAccount   Boolean          @default(true)
-  systemAccountCreated  Boolean          @default(false)
-  createEmailAccount    Boolean          @default(true)
-  emailAccountCreated   Boolean          @default(false)
-  assetRequirement      String?
-  assetsAssigned        Boolean          @default(false)
-  softwareRequirement   String?
-  softwareProvisioned   Boolean          @default(false)
-
-  status                OnboardingStatus @default(pending)
-
-  requestedById         String
-  requestedBy           User             @relation("OnboardingRequester", fields: [requestedById], references: [id], onDelete: Cascade)
-
-  completedAt           DateTime?
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
-
-  @@index([status])
-}
-
-model ExitRequest {
-  id                  String                @id @default(uuid())
-  employeeId          String?
-  employee            User?                 @relation("ExitEmployee", fields: [employeeId], references: [id], onDelete: SetNull)
-  employeeName        String
-  email               String
-  department          String?
-  designation         String?
-  company             String                @default("KNPL")
-  lastWorkingDay      DateTime
-  reason              String?
-  hrNotes             String?
-
-  deactivateSystem    Boolean               @default(false)
-  deactivateEmail     Boolean               @default(false)
-  collectAssets       Boolean               @default(false)
-  deactivateSynology  Boolean               @default(false)
-  deactivatePassworks Boolean               @default(false)
-
-  status              ExitStatus            @default(pending)
-
-  initiatedById       String
-  initiatedBy         User                  @relation("ExitRequester", fields: [initiatedById], references: [id], onDelete: Cascade)
-
-  assetCollections    ExitAssetCollection[]
-  completedAt         DateTime?
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([status])
-}
-
-model ExitAssetCollection {
-  id            String         @id @default(uuid())
-  exitRequestId String
-  exitRequest   ExitRequest    @relation(fields: [exitRequestId], references: [id], onDelete: Cascade)
-  assetId       String
-  asset         Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  isCollected   Boolean        @default(false)
-  condition     AssetCondition @default(GOOD)
-  remarks       String?
-  collectedAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-
-  @@index([exitRequestId])
   @@index([assetId])
 }
 

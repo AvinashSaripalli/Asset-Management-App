@@ -28,8 +28,6 @@ const ReturnPage = lazy(() => import('./pages/ReturnPage'));
 const CompanyTransferPage = lazy(() => import('./pages/CompanyTransferPage'));
 const UserTransferPage = lazy(() => import('./pages/UserTransferPage'));
 const DisposalPage = lazy(() => import('./pages/DisposalPage'));
-const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
-const ExitPage = lazy(() => import('./pages/ExitPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
@@ -99,10 +97,6 @@ export default function App() {
             <Route path="/transfers/company" element={<CompanyTransferPage />} />
             <Route path="/transfers/user" element={<UserTransferPage />} />
             <Route path="/disposals" element={<DisposalPage />} />
-
-            {/* People Lifecycles */}
-            <Route path="/onboarding" element={<OnboardingPage />} />
-            <Route path="/exit" element={<ExitPage />} />
 
             {/* Reports & Analytics */}
             <Route path="/reports" element={<ReportsPage />} />

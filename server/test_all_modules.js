@@ -212,52 +212,8 @@ async function runTests() {
   });
   console.log(`   IT Completed Disposal -> Status: ${dspDone.status}, Salvage Value: ₹${dspDone.actualSalvageValue}`);
 
-  // 8. Test Employee Onboarding
-  console.log('\n👤 8. Testing Employee Onboarding:');
-  const onboarding = await prisma.onboardingRequest.create({
-    data: {
-      employeeName: 'Kavita Iyer',
-      email: `kavita.${Date.now()}@example.com`,
-      department: 'Data Analytics',
-      designation: 'Senior Data Analyst',
-      joiningDate: new Date(),
-      company: 'KNPL-BLR',
-      createSystemAccount: true,
-      createEmailAccount: true,
-      systemAccountCreated: true,
-      emailAccountCreated: true,
-      assetsAssigned: true,
-      softwareProvisioned: true,
-      status: 'completed',
-      completedAt: new Date(),
-      requestedById: hr.id,
-    },
-  });
-  console.log(`   Joiner Onboarded: ${onboarding.employeeName} (${onboarding.department}) -> Status: ${onboarding.status}`);
-
-  // 9. Test Employee Exit & Per-Asset Recovery
-  console.log('\n🚪 9. Testing Employee Exit & Asset Collection:');
-  const exit = await prisma.exitRequest.create({
-    data: {
-      employeeName: 'Mohit Rao',
-      email: 'mohit.rao@example.com',
-      department: 'Finance',
-      lastWorkingDay: new Date(),
-      reason: 'Higher Studies',
-      deactivateSystem: true,
-      deactivateEmail: true,
-      collectAssets: true,
-      deactivateSynology: true,
-      deactivatePassworks: true,
-      status: 'completed',
-      completedAt: new Date(),
-      initiatedById: hr.id,
-    },
-  });
-  console.log(`   Exit Completed: ${exit.employeeName} -> All accounts deactivated and hardware recovered`);
-
-  // 10. Test Management Reports
-  console.log('\n📊 10. Testing Management Reports Generation:');
+  // 8. Test Management Reports
+  console.log('\n📊 8. Testing Management Reports Generation:');
   const [totalAssets, inWarranty, totalDisposals] = await Promise.all([
     prisma.asset.count(),
     prisma.asset.count({ where: { warrantyEnd: { gte: new Date() } } }),
@@ -267,7 +223,7 @@ async function runTests() {
   console.log(`   In-Warranty Assets Count: ${inWarranty}`);
   console.log(`   Total Disposals Logged: ${totalDisposals}`);
 
-  console.log('\n🎉 ALL 10 ENTERPRISE LIFECYCLE LIFECYCLES PASSED FULL SYSTEM VERIFICATION!');
+  console.log('\n🎉 ALL ENTERPRISE ASSET LIFECYCLES PASSED FULL SYSTEM VERIFICATION!');
 }
 
 runTests()
