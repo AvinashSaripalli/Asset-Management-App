@@ -3,18 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createAssetRequest } from '../features/requests/requestSlice';
 import { fetchCategories } from '../features/categories/categorySlice';
+import { fetchAssetMeta } from '../features/assets/assetSlice';
 import API from '../services/api';
 import PageHeader from '../components/common/PageHeader';
 import { FiSend, FiBox, FiUser, FiBriefcase, FiTag } from 'react-icons/fi';
 import toast from 'react-hot-toast';
-
-const COMPANIES = ['KN', 'KNPL', 'KN-HYD'];
 
 export default function NewRequest() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const { categories } = useSelector((state) => state.categories);
+  const { meta } = useSelector((state) => state.assets);
+
+  const companies = meta?.companies || [];
 
   const [users, setUsers] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -30,6 +32,7 @@ export default function NewRequest() {
 
   useEffect(() => {
     dispatch(fetchCategories());
+    dispatch(fetchAssetMeta());
     API.get('/users/directory')
       .then((res) => setUsers(res.data.data))
       .catch(() => {});
@@ -118,8 +121,8 @@ export default function NewRequest() {
                 <FiBriefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <select name="company" value={form.company} onChange={handleChange} className="input pl-10" required>
                   <option value="">Select company</option>
-                  {COMPANIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                  {companies.map((c) => (
+                    <option key={c.code} value={c.name}>{c.name}</option>
                   ))}
                 </select>
               </div>

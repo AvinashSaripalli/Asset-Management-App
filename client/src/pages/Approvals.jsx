@@ -180,58 +180,38 @@ export default function Approvals() {
       />
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <button
           onClick={() => setActiveTab('requests')}
-          className={`px-3.5 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all ${
-            activeTab === 'requests'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
+          className={`tab ${activeTab === 'requests' ? 'tab-active' : ''}`}
         >
           <FiBox /> Asset Requests ({approvals.length})
         </button>
 
         <button
           onClick={() => setActiveTab('repairs')}
-          className={`px-3.5 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all ${
-            activeTab === 'repairs'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
+          className={`tab ${activeTab === 'repairs' ? 'tab-active' : ''}`}
         >
           <FiTool /> Repairs ({repairs.length})
         </button>
 
         <button
           onClick={() => setActiveTab('returns')}
-          className={`px-3.5 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all ${
-            activeTab === 'returns'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
+          className={`tab ${activeTab === 'returns' ? 'tab-active' : ''}`}
         >
           <FiCornerDownLeft /> Returns ({returns.length})
         </button>
 
         <button
           onClick={() => setActiveTab('transfers')}
-          className={`px-3.5 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all ${
-            activeTab === 'transfers'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
+          className={`tab ${activeTab === 'transfers' ? 'tab-active' : ''}`}
         >
           <FiRepeat /> Inter-Company ({transfers.length})
         </button>
 
         <button
           onClick={() => setActiveTab('disposals')}
-          className={`px-3.5 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all ${
-            activeTab === 'disposals'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-          }`}
+          className={`tab ${activeTab === 'disposals' ? 'tab-active' : ''}`}
         >
           <FiTrash2 /> Disposals ({disposals.length})
         </button>

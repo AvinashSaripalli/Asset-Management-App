@@ -186,7 +186,7 @@ export default function AssetList() {
       />
 
       {/* 10 Saved Filter Shortcuts */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
         {SAVED_FILTERS.map((f) => (
           <button
             key={f.id}
@@ -195,11 +195,7 @@ export default function AssetList() {
               setStatus('');
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition-all ${
-              savedFilter === f.id
-                ? 'bg-slate-900 text-white shadow-sm font-semibold'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
+            className={`tab whitespace-nowrap !px-3 !py-1.5 ${savedFilter === f.id ? 'tab-active' : ''}`}
           >
             {f.label}
           </button>

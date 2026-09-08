@@ -126,7 +126,7 @@ export default function ProcurementPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {[
           { id: 'all', label: 'All Orders' },
           { id: 'procurement_manager_pending', label: 'Pending Manager' },
@@ -138,11 +138,7 @@ export default function ProcurementPage() {
           <button
             key={tab.id}
             onClick={() => setFilterStatus(tab.id)}
-            className={`px-3.5 py-2 rounded-xl font-medium transition-all whitespace-nowrap ${
-              filterStatus === tab.id
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
+            className={`tab whitespace-nowrap ${filterStatus === tab.id ? 'tab-active' : ''}`}
           >
             {tab.label}
           </button>

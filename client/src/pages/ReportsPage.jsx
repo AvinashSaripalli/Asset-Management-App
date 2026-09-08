@@ -15,6 +15,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import PageHeader from '../components/common/PageHeader';
+import { formatCurrency } from '../utils/helpers';
 
 export default function ReportsPage() {
   const [activeReport, setActiveReport] = useState('register');
@@ -83,41 +85,28 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-2xl font-bold">
-            <FiBarChart2 />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Executive Management Reports</h1>
-            <p className="text-xs text-slate-500">
-              Live enterprise analytics: Register, Custody History, Warranty Alerts, Straight-line Depreciation & Disposal
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => fetchReport(activeReport)}
-            className="p-2 border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors"
-            title="Refresh"
-          >
-            <FiRefreshCw />
-          </button>
-          <button
-            onClick={exportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
-          >
-            <FiDownload /> Export CSV
-          </button>
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
-          >
-            <FiPrinter /> Print Report
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Executive Management Reports"
+        subtitle="Live enterprise analytics: Register, Custody History, Warranty Alerts, Straight-line Depreciation & Disposal"
+        icon={FiBarChart2}
+        actions={
+          <>
+            <button
+              onClick={() => fetchReport(activeReport)}
+              className="p-2 border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors"
+              title="Refresh"
+            >
+              <FiRefreshCw />
+            </button>
+            <button onClick={exportCSV} className="btn-secondary">
+              <FiDownload className="text-base" /> Export CSV
+            </button>
+            <button onClick={handlePrint} className="btn-secondary">
+              <FiPrinter className="text-base" /> Print Report
+            </button>
+          </>
+        }
+      />
 
       {/* Report Selector Tabs */}
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 print:hidden text-xs">
@@ -143,17 +132,15 @@ export default function ReportsPage() {
       {reportData.summary && Object.keys(reportData.summary).length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Object.entries(reportData.summary).map(([key, val]) => (
-            <div key={key} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-xs">
+            <div key={key} className="card p-4 text-xs">
               <span className="text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
                 {key.replace(/([A-Z])/g, ' $1').trim()}
               </span>
-              <p className="text-xl font-bold text-slate-900 mt-1">
-                {typeof val === 'number' && key.toLowerCase().includes('cost')
-                  ? `₹${val.toLocaleString()}`
-                  : typeof val === 'number' && key.toLowerCase().includes('value')
-                  ? `₹${val.toLocaleString()}`
-                  : typeof val === 'number' && key.toLowerCase().includes('depreciation')
-                  ? `₹${val.toLocaleString()}`
+              <p className="text-2xl font-black text-slate-900 mt-1.5 tracking-tight">
+                {typeof val === 'number' && /cost|value|depreciation|loss/i.test(key)
+                  ? formatCurrency(val)
+                  : typeof val === 'number'
+                  ? val.toLocaleString()
                   : val}
               </p>
             </div>
@@ -162,15 +149,18 @@ export default function ReportsPage() {
       )}
 
       {/* Search Bar */}
-      <div className="flex justify-between items-center print:hidden">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={`Search ${filteredData.length} records...`}
-          className="px-3.5 py-2 border border-slate-200 rounded-xl text-xs w-72 focus:ring-2 focus:ring-indigo-500 bg-white"
-        />
-        <span className="text-xs text-slate-400 font-medium">Showing {filteredData.length} entries</span>
+      <div className="flex justify-between items-center gap-4 print:hidden">
+        <div className="relative w-full max-w-sm">
+          <FiFileText className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={`Search ${filteredData.length} records...`}
+            className="input pl-10"
+          />
+        </div>
+        <span className="text-xs text-slate-400 font-medium whitespace-nowrap">Showing {filteredData.length} entries</span>
       </div>
 
       {/* Table Container */}
