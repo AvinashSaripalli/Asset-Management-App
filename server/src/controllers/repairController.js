@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 
 const generateTicketNumber = async () => {
   const year = new Date().getFullYear();
@@ -138,6 +139,14 @@ export const createRepair = async (req, res, next) => {
       details: { ticketNumber, assetId, assetName: asset.name },
     });
 
+    await notifyRole('MANAGER', {
+      type: 'APPROVAL_REQUIRED',
+      title: 'New repair ticket to approve',
+      message: `Repair ticket ${ticketNumber} for ${asset.name} requires manager approval.`,
+      entityType: 'RepairRequest',
+      entityId: repair.id,
+    });
+
     res.status(201).json({ success: true, data: repair, message: `Repair ticket ${ticketNumber} created` });
   } catch (error) {
     next(error);
@@ -185,6 +194,25 @@ export const approveManager = async (req, res, next) => {
       details: { action, comment },
     });
 
+    if (nextStatus === 'pending_accounts') {
+      await notifyRole('ACCOUNTS', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Repair cost needs accounts sign-off',
+        message: `Repair ${repair.ticketNumber} for ${repair.asset?.name || 'an asset'} has been approved by Manager and needs Accounts cost approval.`,
+        entityType: 'RepairRequest',
+        entityId: repair.id,
+      });
+    } else if (nextStatus === 'manager_rejected') {
+      await createNotification({
+        userId: repair.requestedById,
+        type: 'REPAIR_REJECTED',
+        title: 'Repair request was rejected',
+        message: `Your repair ticket ${repair.ticketNumber} was rejected by the Manager${comment ? `: ${comment}` : ''}.`,
+        entityType: 'RepairRequest',
+        entityId: repair.id,
+      });
+    }
+
     res.status(200).json({ success: true, data: updated, message: `Repair ${action}d by Manager` });
   } catch (error) {
     next(error);
@@ -231,6 +259,25 @@ export const approveAccounts = async (req, res, next) => {
       entityId: repair.id,
       details: { action, comment, approvedCost },
     });
+
+    if (nextStatus === 'pending_it') {
+      await notifyRole('IT', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Repair approved — begin work',
+        message: `Repair ${repair.ticketNumber} cost approved. IT can now start the repair work.`,
+        entityType: 'RepairRequest',
+        entityId: repair.id,
+      });
+    } else if (nextStatus === 'accounts_rejected') {
+      await createNotification({
+        userId: repair.requestedById,
+        type: 'REPAIR_REJECTED',
+        title: 'Repair cost rejected',
+        message: `The repair cost for ticket ${repair.ticketNumber} was rejected by Accounts${comment ? `: ${comment}` : ''}.`,
+        entityType: 'RepairRequest',
+        entityId: repair.id,
+      });
+    }
 
     res.status(200).json({ success: true, data: updated, message: `Cost ${action}d by Accounts` });
   } catch (error) {
@@ -312,6 +359,29 @@ export const processIT = async (req, res, next) => {
       entityType: 'REPAIR',
       entityId: repair.id,
       details: { action, comment, notes, nextStatus },
+    });
+
+    await createNotification({
+      userId: repair.requestedById,
+      type: 'REPAIR_STATUS',
+      title:
+        nextStatus === 'completed'
+          ? 'Your repair was completed'
+          : nextStatus === 'unrepairable'
+          ? 'Device declared unrepairable'
+          : nextStatus === 'in_progress'
+          ? 'Repair work has started'
+          : 'Repair was rejected',
+      message:
+        nextStatus === 'completed'
+          ? `Repair ${repair.ticketNumber} for ${repair.asset?.name || 'your device'} has been completed and the device is back in service.`
+          : nextStatus === 'unrepairable'
+          ? `Repair ${repair.ticketNumber} for ${repair.asset?.name || 'your device'} was declared unrepairable and the asset has been disposed.`
+          : nextStatus === 'in_progress'
+          ? `Repair work on ${repair.asset?.name || 'your device'} has begun (ticket ${repair.ticketNumber}).`
+          : `Repair ${repair.ticketNumber} was rejected${comment ? `: ${comment}` : ''}.`,
+      entityType: 'RepairRequest',
+      entityId: repair.id,
     });
 
     res.status(200).json({ success: true, data: updated, message: `Repair transitioned to ${nextStatus}` });

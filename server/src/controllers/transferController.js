@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 import { generateAssetCode, generateAssetTag } from '../utils/assetIdGenerator.js';
 
 const generateTransferNumber = async () => {
@@ -88,6 +89,14 @@ export const createCompanyTransfer = async (req, res, next) => {
       details: { transferNumber, assetId, from: asset.company, to: destinationCompany },
     });
 
+    await notifyRole('MANAGER', {
+      type: 'APPROVAL_REQUIRED',
+      title: 'Inter-company transfer to approve',
+      message: `Transfer ${transferNumber} of ${asset.name} from ${asset.company} to ${destinationCompany} requires manager approval.`,
+      entityType: 'CompanyTransfer',
+      entityId: transfer.id,
+    });
+
     res.status(201).json({ success: true, data: transfer, message: `Inter-company transfer ${transferNumber} raised` });
   } catch (error) {
     next(error);
@@ -125,6 +134,25 @@ export const approveManagerTransfer = async (req, res, next) => {
       entityId: transfer.id,
       details: { action, comment },
     });
+
+    if (nextStatus === 'pending_hr') {
+      await notifyRole('HR', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Transfer needs HR re-tagging',
+        message: `Transfer ${transfer.transferNumber} has been manager-approved and needs HR to re-key the asset under the destination company.`,
+        entityType: 'CompanyTransfer',
+        entityId: transfer.id,
+      });
+    } else if (nextStatus === 'manager_rejected') {
+      await createNotification({
+        userId: transfer.requestedById,
+        type: 'TRANSFER_REJECTED',
+        title: 'Transfer request rejected',
+        message: `Inter-company transfer ${transfer.transferNumber} was rejected by the Manager${comment ? `: ${comment}` : ''}.`,
+        entityType: 'CompanyTransfer',
+        entityId: transfer.id,
+      });
+    }
 
     res.status(200).json({ success: true, data: updated, message: `Transfer ${action}d by Manager` });
   } catch (error) {
@@ -206,6 +234,18 @@ export const processHRTransfer = async (req, res, next) => {
       details: { action, comment, nextStatus },
     });
 
+    await createNotification({
+      userId: transfer.requestedById,
+      type: nextStatus === 'completed' ? 'TRANSFER_COMPLETED' : 'TRANSFER_REJECTED',
+      title: nextStatus === 'completed' ? 'Transfer completed' : 'Transfer rejected',
+      message:
+        nextStatus === 'completed'
+          ? `Transfer ${transfer.transferNumber} of ${transfer.asset?.name || 'the asset'} was completed. New code: ${updated.newAssetCode}.`
+          : `Transfer ${transfer.transferNumber} was rejected by HR${comment ? `: ${comment}` : ''}.`,
+      entityType: 'CompanyTransfer',
+      entityId: transfer.id,
+    });
+
     res.status(200).json({
       success: true,
       data: updated,
@@ -276,6 +316,15 @@ export const directUserTransfer = async (req, res, next) => {
       entityType: 'ASSET',
       entityId: asset.id,
       details: { assetId, targetEmployeeId, targetName: targetUser.name, remarks },
+    });
+
+    await createNotification({
+      userId: targetUser.id,
+      type: 'ASSET_ASSIGNED',
+      title: 'Asset handed over to you',
+      message: `${asset.name} (${asset.assetCode || ''}) has been assigned to you by ${req.user.name}${remarks ? `: ${remarks}` : ''}.`,
+      entityType: 'Asset',
+      entityId: asset.id,
     });
 
     res.status(200).json({

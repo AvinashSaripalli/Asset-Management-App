@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { FiMenu, FiBell, FiLogOut, FiUsers, FiCheck, FiChevronDown, FiShield, FiSearch } from 'react-icons/fi';
+import { FiMenu, FiLogOut, FiUsers, FiCheck, FiChevronDown, FiSearch } from 'react-icons/fi';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout, login } from '../../features/auth/authSlice';
+import NotificationBell from './NotificationBell';
 import toast from 'react-hot-toast';
 
 const DEMO_USERS = [
@@ -80,16 +81,8 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
           </kbd>
         </button>
 
-        {/* Notifications / Approvals Bell */}
-        <button
-          onClick={() => navigate('/approvals')}
-          className="relative p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors"
-          title="Approvals Center & Notifications"
-          aria-label="View approvals and notifications"
-        >
-          <FiBell className="text-lg" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" />
-        </button>
+        {/* Notifications Bell */}
+        <NotificationBell />
         {/* Role Quick-Switcher Modal/Dropdown */}
         <div className="relative">
           <button

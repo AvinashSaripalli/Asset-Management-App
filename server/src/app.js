@@ -34,6 +34,7 @@ import disposalRoutes from './routes/disposalRoutes.js';
 import procurementRoutes from './routes/procurementRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { publicAssetView } from './controllers/publicController.js';
 
 app.get('/asset-view/:code', publicAssetView);
@@ -54,6 +55,7 @@ app.use('/api/disposals', disposalRoutes);
 app.use('/api/procurements', procurementRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 import { errorHandler, notFound } from './middlewares/errorMiddleware.js';
 

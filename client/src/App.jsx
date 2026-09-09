@@ -12,6 +12,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const AssetList = lazy(() => import('./pages/AssetList'));
 const AssetDetail = lazy(() => import('./pages/AssetDetail'));
 const AssetForm = lazy(() => import('./pages/AssetForm'));
+const ImportPage = lazy(() => import('./pages/ImportPage'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage'));
 const LocationPage = lazy(() => import('./pages/LocationPage'));
 const MaintenancePage = lazy(() => import('./pages/MaintenancePage'));
@@ -82,6 +83,7 @@ export default function App() {
             {/* Asset Register & Registration Wizard */}
             <Route path="/assets" element={<AssetList />} />
             <Route path="/assets/new" element={<AssetForm />} />
+            <Route path="/assets/import" element={<ImportPage />} />
             <Route path="/assets/:id" element={<AssetDetail />} />
             <Route path="/assets/:id/edit" element={<AssetForm />} />
 

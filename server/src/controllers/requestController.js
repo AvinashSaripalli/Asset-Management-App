@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 import { normalizeCategory } from '../utils/assetMeta.js';
 import { generateAssetCode, generateAssetTag } from '../utils/assetIdGenerator.js';
 
@@ -132,6 +133,24 @@ export const createRequest = async (req, res, next) => {
       entityId: request.id,
       details: { requestType, company: b.company, categoryName },
     });
+
+    if (requestType === 'new_asset_assignment') {
+      await notifyRole('HR', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'New asset request to verify',
+        message: `${b.company} request for ${categoryName || 'an asset'} needs HR verification.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
+      });
+    } else {
+      await notifyRole('MANAGER', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'New procurement request to approve',
+        message: `A procurement request for ${categoryName || 'an asset'} requires manager approval.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
+      });
+    }
 
     res.status(201).json({ data: request, message: 'Request submitted successfully' });
   } catch (error) {
@@ -320,10 +339,25 @@ async function executeAction(request, action, actor, comment, body) {
         hrComment: comment || null,
         hrDate: new Date(),
       });
+      await notifyRole('IT', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'New asset request needs IT check',
+        message: `${request.company} request for ${request.categoryName} is awaiting IT inventory check.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
+      });
       return { success: true, result: updated, message: 'Request verified — forwarded to IT' };
     }
     case 'hr_reject': {
       if (status !== 'pending_hr') return { success: false, error: 'Cannot reject at current status' };
+      await createNotification({
+        userId: request.requesterId,
+        type: 'REQUEST_REJECTED',
+        title: 'Your asset request was rejected',
+        message: `Your request for ${request.categoryName || 'an asset'} was rejected by HR${comment ? `: ${comment}` : ''}.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
+      });
       return {
         success: true,
         result: await transition('hr_rejected', {
@@ -358,6 +392,13 @@ async function executeAction(request, action, actor, comment, body) {
         itComment: comment || null,
         itDate: new Date(),
         stockAction: 'reservation',
+      });
+      await notifyRole('MANAGER', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Asset reserved — manager approval needed',
+        message: `Asset ${asset.name} reserved for ${request.categoryName || 'a request'} and is awaiting your approval.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
       });
       return { success: true, result: updated, message: 'Asset reserved and sent to manager' };
     }
@@ -400,6 +441,22 @@ async function executeAction(request, action, actor, comment, body) {
         return created;
       });
 
+      await notifyRole('MANAGER', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Procurement request needs manager approval',
+        message: `No stock available — a new procurement request for ${request.categoryName || 'an asset'} requires your approval.`,
+        entityType: 'AssetRequest',
+        entityId: newRequest.id,
+      });
+      await createNotification({
+        userId: request.requesterId,
+        type: 'PROCUREMENT_CONVERTED',
+        title: 'Request converted to procurement',
+        message: `No stock was available for your ${request.categoryName || ''} request — it has been converted to a procurement request.`,
+        entityType: 'AssetRequest',
+        entityId: newRequest.id,
+      });
+
       return { success: true, new_request_id: newRequest.id, message: 'Assignment closed. New procurement request created for manager approval.' };
     }
 
@@ -420,6 +477,23 @@ async function executeAction(request, action, actor, comment, body) {
         managerComment: comment || null,
         managerDate: new Date(),
       });
+      if (nextStatus === 'final_manager_pending') {
+        await notifyRole('MANAGER', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Final manager approval required',
+          message: `An asset for ${request.assignedEmployee?.name || request.categoryName} needs final manager sign-off.`,
+          entityType: 'AssetRequest',
+          entityId: request.id,
+        });
+      } else if (nextStatus === 'accounts_pending') {
+        await notifyRole('ACCOUNTS', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Procurement PO checklist required',
+          message: `Procurement for ${request.categoryName || 'an asset'} is ready for the Accounts checklist.`,
+          entityType: 'AssetRequest',
+          entityId: request.id,
+        });
+      }
       return { success: true, result: updated, message: 'Approved' };
     }
 
@@ -431,6 +505,25 @@ async function executeAction(request, action, actor, comment, body) {
         finalManagerComment: comment || null,
         finalManagerDate: new Date(),
       });
+      if (request.assignedEmployeeId) {
+        await createNotification({
+          userId: request.assignedEmployeeId,
+          type: 'ASSIGNMENT_READY',
+          title: 'An asset has been assigned to you',
+          message: `A ${request.categoryName || 'device'} has been approved for you — please accept or decline it.`,
+          entityType: 'AssetRequest',
+          entityId: request.id,
+        });
+      } else {
+        await createNotification({
+          userId: request.requesterId,
+          type: 'ASSIGNMENT_READY',
+          title: 'Your asset request was approved',
+          message: `Your request for ${request.categoryName || 'a device'} has been approved and is ready.`,
+          entityType: 'AssetRequest',
+          entityId: request.id,
+        });
+      }
       return { success: true, result: updated, message: 'Approved — awaiting employee acceptance' };
     }
 
@@ -443,6 +536,14 @@ async function executeAction(request, action, actor, comment, body) {
         managerStatus: 'rejected',
         managerComment: comment || null,
         managerDate: new Date(),
+      });
+      await createNotification({
+        userId: request.requesterId,
+        type: 'REQUEST_REJECTED',
+        title: 'Your asset request was rejected',
+        message: `Your request for ${request.categoryName || 'a device'} was rejected by the manager${comment ? `: ${comment}` : ''}.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
       });
       return { success: true, result: updated, message: 'Request rejected by manager' };
     }
@@ -496,6 +597,14 @@ async function executeAction(request, action, actor, comment, body) {
 
       const nextStatus = request.assignedEmployeeId ? 'employee_pending' : 'accepted';
       const updated = await transition(nextStatus, { itDate: new Date() });
+      await createNotification({
+        userId: targetEmployeeId,
+        type: 'ASSET_ASSIGNED',
+        title: 'Asset assigned to you',
+        message: `${asset.name} (${asset.assetCode || ''}) has been assigned to you by ${actor.name}.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
+      });
       return { success: true, result: updated, message: 'Asset assigned' };
     }
 
@@ -505,6 +614,13 @@ async function executeAction(request, action, actor, comment, body) {
       const updated = await transition('accepted', {
         acceptedByEmployee: true,
         acceptedDate: new Date(),
+      });
+      await notifyRole('IT', {
+        type: 'REQUEST_ACCEPTED',
+        title: 'Asset request accepted',
+        message: `The employee accepted their assigned ${request.categoryName || 'asset'}. Request is now complete.`,
+        entityType: 'AssetRequest',
+        entityId: request.id,
       });
       return { success: true, result: updated, message: 'Asset accepted' };
     }

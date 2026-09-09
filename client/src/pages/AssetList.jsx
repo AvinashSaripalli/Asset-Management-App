@@ -17,6 +17,7 @@ import {
   FiTrash2,
   FiEye,
   FiDownload,
+  FiUpload,
   FiSearch,
   FiTool,
   FiRepeat,
@@ -177,9 +178,14 @@ export default function AssetList() {
               <FiDownload className="text-base" /> Export Register
             </button>
             {canEdit && (
-              <Link to="/assets/new" className="btn-primary">
-                <FiPlus className="text-base" /> Register New Asset
-              </Link>
+              <>
+                <Link to="/assets/import" className="btn-secondary">
+                  <FiUpload className="text-base" /> Bulk Import
+                </Link>
+                <Link to="/assets/new" className="btn-primary">
+                  <FiPlus className="text-base" /> Register New Asset
+                </Link>
+              </>
             )}
           </>
         }

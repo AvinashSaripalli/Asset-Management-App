@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 
 export const getProcurements = async (req, res, next) => {
   try {
@@ -116,6 +117,51 @@ export const updateProcurementOrder = async (req, res, next) => {
       entityId: id,
       details: { action, fromStatus, toStatus, poNumber, vendor, purchaseCost },
     });
+
+    if (toStatus !== fromStatus) {
+      const recipient = reqRecord.assignedEmployeeId || reqRecord.requesterId;
+      if (toStatus === 'accounts_pending') {
+        await notifyRole('ACCOUNTS', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Procurement ready for Accounts checklist',
+          message: `Procurement for ${reqRecord.categoryName || 'an asset'} needs the Accounts PO & cost checklist.`,
+          entityType: 'AssetRequest',
+          entityId: id,
+        });
+      } else if (toStatus === 'payment_approval_pending') {
+        await notifyRole('MANAGER', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Payment approval required',
+          message: `Procurement ${reqRecord.poNumber || ''} for ${reqRecord.categoryName || 'an asset'} needs payment approval.`,
+          entityType: 'AssetRequest',
+          entityId: id,
+        });
+      } else if (toStatus === 'procurement_delivered') {
+        await createNotification({
+          userId: recipient,
+          type: 'PROCUREMENT_DELIVERED',
+          title: 'Procurement delivered',
+          message: `The ordered ${reqRecord.categoryName || 'asset'} has been received from the vendor.`,
+          entityType: 'AssetRequest',
+          entityId: id,
+        });
+        await notifyRole('IT', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Procurement delivered — verify',
+          message: `Procurement ${reqRecord.poNumber || ''} has been marked delivered. IT can now verify delivery.`,
+          entityType: 'AssetRequest',
+          entityId: id,
+        });
+      } else if (toStatus === 'asset_registration') {
+        await notifyRole('IT', {
+          type: 'APPROVAL_REQUIRED',
+          title: 'Procurement verified — register asset',
+          message: `Delivery verified for ${reqRecord.categoryName || 'an asset'}. IT can now register the asset.`,
+          entityType: 'AssetRequest',
+          entityId: id,
+        });
+      }
+    }
 
     res.status(200).json({ success: true, data: updated, message: 'Procurement record updated' });
   } catch (error) {

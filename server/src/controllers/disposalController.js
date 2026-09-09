@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 
 const generateDisposalNumber = async () => {
   const year = new Date().getFullYear();
@@ -96,6 +97,14 @@ export const createDisposal = async (req, res, next) => {
       details: { disposalNumber, assetId, method, reason },
     });
 
+    await notifyRole('MANAGER', {
+      type: 'APPROVAL_REQUIRED',
+      title: 'Disposal request to approve',
+      message: `Disposal of ${asset.name} (${asset.assetCode || ''}) via ${method} requires manager approval.`,
+      entityType: 'DisposalRequest',
+      entityId: disposal.id,
+    });
+
     res.status(201).json({ success: true, data: disposal, message: `Disposal ticket ${disposalNumber} raised` });
   } catch (error) {
     next(error);
@@ -133,6 +142,25 @@ export const approveManagerDisposal = async (req, res, next) => {
       entityId: disposal.id,
       details: { action, comment },
     });
+
+    if (nextStatus === 'it_processing') {
+      await notifyRole('IT', {
+        type: 'APPROVAL_REQUIRED',
+        title: 'Disposal approved — process retirement',
+        message: `Disposal ${disposal.disposalNumber} of ${disposal.asset?.name || 'an asset'} has been manager-approved. IT can now retire the asset.`,
+        entityType: 'DisposalRequest',
+        entityId: disposal.id,
+      });
+    } else if (nextStatus === 'manager_rejected') {
+      await createNotification({
+        userId: disposal.requestedById,
+        type: 'DISPOSAL_REJECTED',
+        title: 'Disposal request rejected',
+        message: `Disposal ${disposal.disposalNumber} was rejected by the Manager${comment ? `: ${comment}` : ''}.`,
+        entityType: 'DisposalRequest',
+        entityId: disposal.id,
+      });
+    }
 
     res.status(200).json({ success: true, data: updated, message: `Disposal ${action}d by Manager` });
   } catch (error) {
@@ -194,6 +222,18 @@ export const processITDisposal = async (req, res, next) => {
       entityType: 'DISPOSAL',
       entityId: disposal.id,
       details: { action, comment, actualSalvageValue },
+    });
+
+    await createNotification({
+      userId: disposal.requestedById,
+      type: nextStatus === 'completed' ? 'DISPOSAL_COMPLETED' : 'DISPOSAL_REJECTED',
+      title: nextStatus === 'completed' ? 'Disposal completed' : 'Disposal rejected',
+      message:
+        nextStatus === 'completed'
+          ? `Disposal ${disposal.disposalNumber} of ${disposal.asset?.name || 'the asset'} has been completed (${disposal.method}).`
+          : `Disposal ${disposal.disposalNumber} was rejected by IT${comment ? `: ${comment}` : ''}.`,
+      entityType: 'DisposalRequest',
+      entityId: disposal.id,
     });
 
     res.status(200).json({

@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification, notifyRole } from '../services/notificationService.js';
 
 const generateReturnNumber = async () => {
   const year = new Date().getFullYear();
@@ -125,6 +126,14 @@ export const createReturn = async (req, res, next) => {
       details: { returnNumber, employeeId, assetCount: selectedAssetIds.length },
     });
 
+    await notifyRole('IT', {
+      type: 'RETURN_PENDING',
+      title: 'Asset return needs IT inspection',
+      message: `Return ${returnNumber} for ${employee.name} requires IT physical inspection of ${selectedAssetIds.length} item(s).`,
+      entityType: 'ReturnRequest',
+      entityId: returnReq.id,
+    });
+
     res.status(201).json({ success: true, data: returnReq, message: `Return request ${returnNumber} raised` });
   } catch (error) {
     next(error);
@@ -180,6 +189,14 @@ export const inspectIT = async (req, res, next) => {
       entityType: 'RETURN',
       entityId: returnReq.id,
       details: { comment },
+    });
+
+    await notifyRole('HR', {
+      type: 'RETURN_READY',
+      title: 'IT inspection complete — finalize return',
+      message: `IT has completed the physical inspection for return ${returnReq.returnNumber}. HR finalization is required.`,
+      entityType: 'ReturnRequest',
+      entityId: returnReq.id,
     });
 
     res.status(200).json({ success: true, message: 'IT inspection recorded; sent to HR for finalization' });
@@ -274,6 +291,18 @@ export const finalizeHR = async (req, res, next) => {
       entityType: 'RETURN',
       entityId: returnReq.id,
       details: { action, comment },
+    });
+
+    await createNotification({
+      userId: returnReq.requestedById,
+      type: nextStatus === 'completed' ? 'RETURN_COMPLETED' : 'RETURN_REJECTED',
+      title: nextStatus === 'completed' ? 'Asset return completed' : 'Asset return rejected',
+      message:
+        nextStatus === 'completed'
+          ? `Return ${returnReq.returnNumber} for ${returnReq.employee?.name || 'the employee'} has been finalized by HR.`
+          : `Return ${returnReq.returnNumber} was rejected by HR${comment ? `: ${comment}` : ''}.`,
+      entityType: 'ReturnRequest',
+      entityId: returnReq.id,
     });
 
     res.status(200).json({ success: true, message: `Return request ${nextStatus}` });

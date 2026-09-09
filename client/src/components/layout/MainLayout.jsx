@@ -9,6 +9,7 @@ const pageTitles = {
   '/dashboard': 'Dashboard Hub',
   '/assets': 'Asset Register',
   '/assets/new': 'Register New Asset',
+  '/assets/import': 'Bulk Import',
   '/requests/new': 'New Asset Request',
   '/my-requests': 'My Requests',
   '/approvals': 'Approvals Center',

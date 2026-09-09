@@ -11,6 +11,7 @@ import {
   assignAsset,
   returnAsset,
 } from '../controllers/assetController.js';
+import { bulkImportAssets } from '../controllers/bulkImportController.js';
 import { protect, authorize } from '../middlewares/authMiddleware.js';
 import { upload } from '../middlewares/uploadMiddleware.js';
 
@@ -21,6 +22,7 @@ router.get('/preview', protect, getAssetPreview);
 router.get('/export', protect, exportAssets);
 router.get('/', protect, getAssets);
 router.post('/', protect, authorize('ADMIN', 'MANAGER'), upload.single('image'), createAsset);
+router.post('/bulk-import', protect, authorize('ADMIN', 'MANAGER'), bulkImportAssets);
 router.get('/:id', protect, getAssetById);
 router.post('/:id/assign', protect, authorize('ADMIN', 'MANAGER'), assignAsset);
 router.post('/:id/return', protect, authorize('ADMIN', 'MANAGER'), returnAsset);

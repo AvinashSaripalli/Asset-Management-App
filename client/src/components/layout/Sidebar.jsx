@@ -19,6 +19,7 @@ import {
   FiSettings,
   FiChevronLeft,
   FiChevronRight,
+  FiUpload,
   FiLogOut,
   FiShield,
 } from 'react-icons/fi';
@@ -33,6 +34,7 @@ const navSections = [
       { to: '/dashboard', icon: FiLayout, label: 'Dashboard Hub', roles: ['ADMIN', 'MANAGER', 'VIEWER', 'HR', 'IT', 'ACCOUNTS'] },
       { to: '/assets', icon: FiBox, label: 'Asset Register', roles: ['ADMIN', 'MANAGER', 'VIEWER', 'HR', 'IT', 'ACCOUNTS'] },
       { to: '/assets/new', icon: FiPlusCircle, label: 'Register Asset', roles: ['ADMIN', 'IT'] },
+      { to: '/assets/import', icon: FiUpload, label: 'Bulk Import', roles: ['ADMIN', 'MANAGER'] },
     ],
   },
   {

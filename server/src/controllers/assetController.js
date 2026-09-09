@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { logActivity } from '../utils/auditLogger.js';
+import { createNotification } from '../services/notificationService.js';
 import { assetMeta, normalizeCategory } from '../utils/assetMeta.js';
 import {
   generateAssetCode,
@@ -544,6 +545,17 @@ export const assignAsset = async (req, res, next) => {
       entityId: asset.id,
       details: { event: 'ASSIGN', assignedTo: assigneeName },
     });
+
+    if (b.assigneeId) {
+      await createNotification({
+        userId: b.assigneeId,
+        type: 'ASSET_ASSIGNED',
+        title: 'Asset assigned to you',
+        message: `${existing.name} (${existing.assetCode || ''}) has been assigned to you.`,
+        entityType: 'Asset',
+        entityId: asset.id,
+      });
+    }
 
     res.status(200).json({ data: asset, message: 'Asset assigned successfully' });
   } catch (error) {

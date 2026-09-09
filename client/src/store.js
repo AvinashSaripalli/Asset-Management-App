@@ -7,6 +7,7 @@ import dashboardReducer from './features/dashboard/dashboardSlice';
 import maintenanceReducer from './features/maintenance/maintenanceSlice';
 import auditReducer from './features/audit/auditSlice';
 import requestReducer from './features/requests/requestSlice';
+import notificationReducer from './features/notifications/notificationSlice';
 
 export const store = configureStore({
   reducer: {
@@ -18,5 +19,6 @@ export const store = configureStore({
     maintenance: maintenanceReducer,
     audit: auditReducer,
     requests: requestReducer,
+    notifications: notificationReducer,
   },
 });
