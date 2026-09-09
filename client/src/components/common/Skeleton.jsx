@@ -1,6 +1,6 @@
-export default function Skeleton({ className = '' }) {
+export default function Skeleton({ className = '', shimmer = false }) {
   return (
-    <div className={`animate-pulse bg-slate-200/60 rounded-lg ${className}`} />
+    <div className={`${shimmer ? 'skeleton-shimmer' : 'animate-pulse bg-slate-200/60 rounded-lg'} ${className}`} />
   );
 }
 

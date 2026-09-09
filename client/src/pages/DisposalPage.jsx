@@ -13,6 +13,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import StatusBadge from '../components/common/StatusBadge';
+import { DISPOSAL_STATUS_META } from '../utils/statusBadges';
 import { formatCurrency } from '../utils/helpers';
 
 export default function DisposalPage() {
@@ -113,18 +115,6 @@ export default function DisposalPage() {
     }
   };
 
-  const getStatusBadge = (status) => {
-    const map = {
-      pending_manager: { label: 'Pending Manager Approval', color: 'bg-amber-100 text-amber-800' },
-      manager_rejected: { label: 'Manager Rejected', color: 'bg-red-100 text-red-700' },
-      it_processing: { label: 'Pending IT Processing', color: 'bg-sky-100 text-sky-800' },
-      it_rejected: { label: 'IT Rejected', color: 'bg-red-100 text-red-700' },
-      completed: { label: 'Disposed / Retired', color: 'bg-slate-200 text-slate-800 font-bold' },
-    };
-    const b = map[status] || { label: status, color: 'bg-slate-100 text-slate-700' };
-    return <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${b.color}`}>{b.label}</span>;
-  };
-
   const selectedAsset = assets.find((a) => a.id === selectedAssetId);
 
   return (
@@ -198,7 +188,7 @@ export default function DisposalPage() {
                       <div className="text-slate-800 font-medium">{d.reason}</div>
                       <div className="text-[11px] text-slate-400">By: {d.requestedBy?.name}</div>
                     </td>
-                    <td className="py-3 px-4">{getStatusBadge(d.status)}</td>
+                    <td className="py-3 px-4"><StatusBadge status={d.status} map={DISPOSAL_STATUS_META} /></td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                       {['ADMIN', 'MANAGER'].includes(user?.role) && d.status === 'pending_manager' && (
                         <>

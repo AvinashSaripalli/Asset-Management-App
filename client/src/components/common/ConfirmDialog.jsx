@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function ConfirmDialog({
   isOpen,
@@ -12,14 +13,8 @@ export default function ConfirmDialog({
   danger = true,
   loading = false,
 }) {
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !loading) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, loading]);
+  const cancelRef = useRef(null);
+  const dialogRef = useFocusTrap({ active: isOpen && !loading, initialFocusRef: cancelRef });
 
   if (!isOpen) return null;
 
@@ -32,6 +27,7 @@ export default function ConfirmDialog({
       aria-label={title}
     >
       <div
+        ref={dialogRef}
         className="bg-white rounded-2xl shadow-2xl w-full max-w-sm animate-scale-in p-6"
         onClick={(e) => e.stopPropagation()}
       >
@@ -50,14 +46,13 @@ export default function ConfirmDialog({
         </div>
 
         <div className="flex justify-end gap-3 mt-6">
-          <button onClick={onClose} className="btn-secondary" disabled={loading}>
+          <button ref={cancelRef} onClick={onClose} className="btn-secondary" disabled={loading}>
             {cancelText}
           </button>
           <button
             onClick={onConfirm}
             className={danger ? 'btn-danger' : 'btn-primary'}
             disabled={loading}
-            autoFocus
           >
             {loading ? (
               <span className="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />

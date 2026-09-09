@@ -35,6 +35,14 @@ export default function MainLayout() {
   const { pathname } = useLocation();
   const currentPage = pageTitles[pathname] || (pathname.startsWith('/assets/') ? 'Asset Details' : 'Enterprise AssetFlow');
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    document.title = `${currentPage} · KN AssetFlow`;
+  }, [currentPage]);
+
   // Global Ctrl + K / Cmd + K listener
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -59,7 +67,7 @@ export default function MainLayout() {
             className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-50 h-full animate-slide-up">
+          <div className="relative z-50 h-full animate-slide-in-left">
             <Sidebar user={user} />
           </div>
         </div>

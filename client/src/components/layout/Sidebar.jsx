@@ -123,7 +123,7 @@ export default function Sidebar({ user }) {
       </div>
 
       {/* Navigation Groups */}
-      <nav className="flex-1 overflow-y-auto py-3 px-3 scrollbar-thin scrollbar-thumb-slate-800">
+      <nav className="flex-1 overflow-y-auto py-3 px-3 dark-scrollbar" aria-label="Primary">
         {navSections.map((section, idx) => {
           const visibleItems = section.items.filter(
             (item) => !item.roles || item.roles.includes(user?.role) || user?.role === 'ADMIN'
@@ -202,6 +202,7 @@ export default function Sidebar({ user }) {
                 onClick={handleLogout}
                 className="text-slate-400 hover:text-red-400 p-1.5 hover:bg-red-500/10 rounded-lg transition-colors"
                 title="Logout"
+                aria-label="Logout"
               >
                 <FiLogOut className="text-sm" />
               </button>
@@ -212,6 +213,7 @@ export default function Sidebar({ user }) {
               onClick={handleLogout}
               className="text-slate-400 hover:text-red-400 p-1 hover:bg-red-500/10 rounded-lg transition-colors"
               title="Logout"
+              aria-label="Logout"
             >
               <FiLogOut className="text-sm" />
             </button>

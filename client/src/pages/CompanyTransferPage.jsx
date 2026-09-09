@@ -13,6 +13,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import StatusBadge from '../components/common/StatusBadge';
+import { TRANSFER_STATUS_META } from '../utils/statusBadges';
 
 export default function CompanyTransferPage() {
   const { user } = useSelector((state) => state.auth);
@@ -103,18 +105,6 @@ export default function CompanyTransferPage() {
     }
   };
 
-  const getStatusBadge = (status) => {
-    const map = {
-      pending_manager: { label: 'Pending Manager Approval', color: 'bg-amber-100 text-amber-800' },
-      manager_rejected: { label: 'Manager Rejected', color: 'bg-red-100 text-red-700' },
-      pending_hr: { label: 'Pending HR Processing', color: 'bg-pink-100 text-pink-800 font-semibold' },
-      hr_rejected: { label: 'HR Rejected', color: 'bg-red-100 text-red-700' },
-      completed: { label: 'Completed (Tag Re-issued)', color: 'bg-emerald-100 text-emerald-800 font-bold' },
-    };
-    const b = map[status] || { label: status, color: 'bg-slate-100 text-slate-700' };
-    return <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${b.color}`}>{b.label}</span>;
-  };
-
   const selectedAsset = assets.find((a) => a.id === selectedAssetId);
 
   return (
@@ -194,7 +184,7 @@ export default function CompanyTransferPage() {
                         <span className="text-slate-400 italic">Issued on completion</span>
                       )}
                     </td>
-                    <td className="py-3 px-4">{getStatusBadge(t.status)}</td>
+                    <td className="py-3 px-4"><StatusBadge status={t.status} map={TRANSFER_STATUS_META} /></td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                       {/* Manager Gate */}
                       {['ADMIN', 'MANAGER'].includes(user?.role) && t.status === 'pending_manager' && (

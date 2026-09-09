@@ -32,6 +32,7 @@ export default {
       },
       animation: {
         'slide-in-right': 'slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+        'slide-in-left': 'slideInLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
         'pulse-subtle': 'pulseSubtle 2s infinite',
         'fade-scale': 'fadeScale 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         'fade-in-up': 'fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -40,6 +41,10 @@ export default {
       keyframes: {
         slideInRight: {
           '0%': { transform: 'translateX(100%)' },
+          '100%': { transform: 'translateX(0)' },
+        },
+        slideInLeft: {
+          '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(0)' },
         },
         pulseSubtle: {

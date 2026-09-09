@@ -14,6 +14,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import StatusBadge from '../components/common/StatusBadge';
+import { RETURN_STATUS_META } from '../utils/statusBadges';
 
 export default function ReturnPage() {
   const { user } = useSelector((state) => state.auth);
@@ -134,17 +136,6 @@ export default function ReturnPage() {
     return r.status === filterStatus;
   });
 
-  const getStatusBadge = (status) => {
-    const map = {
-      pending_it: { label: 'Pending IT Inspection', color: 'bg-sky-100 text-sky-800' },
-      pending_hr: { label: 'Pending HR Finalization', color: 'bg-pink-100 text-pink-800 font-semibold' },
-      completed: { label: 'Completed', color: 'bg-emerald-100 text-emerald-800 font-bold' },
-      rejected: { label: 'Rejected', color: 'bg-red-100 text-red-700' },
-    };
-    const b = map[status] || { label: status, color: 'bg-slate-100 text-slate-700' };
-    return <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${b.color}`}>{b.label}</span>;
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -241,7 +232,7 @@ export default function ReturnPage() {
                       <div className="text-slate-800 font-medium">{r.reason}</div>
                       <div className="text-[11px] text-slate-500">Initiated by: {r.requestedBy?.name}</div>
                     </td>
-                    <td className="py-3 px-4">{getStatusBadge(r.status)}</td>
+                    <td className="py-3 px-4"><StatusBadge status={r.status} map={RETURN_STATUS_META} /></td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                       {/* IT Inspection action */}
                       {['ADMIN', 'IT'].includes(user?.role) && r.status === 'pending_it' && (

@@ -16,6 +16,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import StatusBadge from '../components/common/StatusBadge';
+import { REPAIR_STATUS_META } from '../utils/statusBadges';
 import { formatCurrency } from '../utils/helpers';
 
 export default function RepairPage() {
@@ -135,22 +137,6 @@ export default function RepairPage() {
     return r.status === filterStatus;
   });
 
-  const getStatusBadge = (status) => {
-    const map = {
-      pending_manager: { label: 'Pending Manager', color: 'bg-amber-100 text-amber-800' },
-      manager_rejected: { label: 'Manager Rejected', color: 'bg-red-100 text-red-700' },
-      pending_accounts: { label: 'Pending Accounts', color: 'bg-purple-100 text-purple-800' },
-      accounts_rejected: { label: 'Accounts Rejected', color: 'bg-red-100 text-red-700' },
-      pending_it: { label: 'Pending IT Action', color: 'bg-sky-100 text-sky-800' },
-      in_progress: { label: 'Repair In Progress', color: 'bg-blue-100 text-blue-800 font-semibold' },
-      completed: { label: 'Completed (Back in Service)', color: 'bg-emerald-100 text-emerald-800 font-bold' },
-      unrepairable: { label: 'Unrepairable (Auto-Disposed)', color: 'bg-rose-100 text-rose-800 font-bold' },
-      it_rejected: { label: 'IT Rejected', color: 'bg-slate-100 text-slate-700' },
-    };
-    const b = map[status] || { label: status, color: 'bg-slate-100 text-slate-700' };
-    return <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${b.color}`}>{b.label}</span>;
-  };
-
   const selectedAsset = assets.find((a) => a.id === selectedAssetId);
 
   return (
@@ -252,7 +238,7 @@ export default function RepairPage() {
                       </div>
                       <div className="text-[11px] text-slate-500">{r.vendor || 'Authorized Service'}</div>
                     </td>
-                    <td className="py-3 px-4">{getStatusBadge(r.status)}</td>
+                    <td className="py-3 px-4"><StatusBadge status={r.status} map={REPAIR_STATUS_META} /></td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                       {/* Manager Gate */}
                       {['ADMIN', 'MANAGER'].includes(user?.role) && r.status === 'pending_manager' && (

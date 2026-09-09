@@ -9,7 +9,7 @@ import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/helpers';
-import { STATUS_COLORS } from '../utils/constants';
+import StatusBadge from '../components/common/StatusBadge';
 import toast from 'react-hot-toast';
 import {
   FiArrowLeft,
@@ -121,10 +121,7 @@ export default function AssetDetail() {
         title={selectedAsset.name}
         subtitle={
           <div className="flex items-center gap-2 mt-1">
-            <span className={`badge ${STATUS_COLORS[selectedAsset.status] || 'bg-slate-100 text-slate-600'}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 mr-1" />
-              {selectedAsset.status.replace(/_/g, ' ')}
-            </span>
+            <StatusBadge status={selectedAsset.status} dot />
             <span className="text-xs text-slate-400 font-mono">Condition: {selectedAsset.condition}</span>
           </div>
         }

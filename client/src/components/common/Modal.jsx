@@ -1,15 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { FiX } from 'react-icons/fi';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function Modal({ isOpen, onClose, title, children, size = 'md', footer }) {
   const closeButtonRef = useRef(null);
+  const titleId = useId();
+  const dialogRef = useFocusTrap({ active: isOpen, initialFocusRef: closeButtonRef });
 
   useEffect(() => {
     if (!isOpen) return undefined;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -37,14 +39,15 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', f
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby={titleId}
     >
       <div
+        ref={dialogRef}
         className={`bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full ${sizes[size]} max-h-[92vh] flex flex-col animate-slide-up sm:animate-scale-in`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 flex-shrink-0">
-          <h3 className="text-lg font-bold text-slate-900">{title}</h3>
+          <h3 id={titleId} className="text-lg font-bold text-slate-900">{title}</h3>
           <button
             ref={closeButtonRef}
             onClick={onClose}

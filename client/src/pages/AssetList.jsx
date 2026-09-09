@@ -30,7 +30,7 @@ import {
 import AssetQuickDrawer from '../components/assets/AssetQuickDrawer';
 import QRCodeModal from '../components/assets/QRCodeModal';
 import { formatCurrency, formatDate, downloadCSV } from '../utils/helpers';
-import { STATUS_COLORS } from '../utils/constants';
+import StatusBadge from '../components/common/StatusBadge';
 import { assetStatusOptions } from '../utils/options';
 import { useDebounce } from '../hooks/useDebounce';
 import toast from 'react-hot-toast';
@@ -363,10 +363,7 @@ export default function AssetList() {
                       <p className="text-[10px] text-slate-400">Current: {formatCurrency(asset.currentValue, asset.currency)}</p>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`badge ${STATUS_COLORS[asset.status] || 'bg-slate-100 text-slate-600'}`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 mr-1" />
-                        {asset.status.replace(/_/g, ' ')}
-                      </span>
+                      <StatusBadge status={asset.status} dot />
                       <span className="text-[10px] text-slate-400 block mt-0.5">Condition: {asset.condition}</span>
                     </td>
                     <td className="px-5 py-3.5 text-right space-x-1 whitespace-nowrap">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { FiMenu, FiLogOut, FiUsers, FiCheck, FiChevronDown, FiSearch } from 'react-icons/fi';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -17,9 +17,28 @@ const DEMO_USERS = [
 
 export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette }) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const roleMenuRef = useRef(null);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (!roleMenuOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(e.target)) {
+        setRoleMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setRoleMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [roleMenuOpen]);
 
   const handleLogout = async () => {
     await dispatch(logout());
@@ -84,20 +103,26 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
         {/* Notifications Bell */}
         <NotificationBell />
         {/* Role Quick-Switcher Modal/Dropdown */}
-        <div className="relative">
+        <div className="relative" ref={roleMenuRef}>
           <button
             onClick={() => setRoleMenuOpen(!roleMenuOpen)}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors shadow-sm"
             title="Switch User Role for Testing"
+            aria-haspopup="menu"
+            aria-expanded={roleMenuOpen}
           >
             <FiUsers className="text-indigo-600" />
             <span className="hidden sm:inline">Switch Persona:</span>
             <span className="font-bold text-indigo-700">{user?.role}</span>
-            <FiChevronDown className="text-slate-400" />
+            <FiChevronDown className={`text-slate-400 transition-transform ${roleMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {roleMenuOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 animate-fadeIn">
+            <div
+              className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 animate-fade-in"
+              role="menu"
+              aria-label="Role Simulator"
+            >
               <div className="px-3 py-1.5 border-b border-slate-100">
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Live Role Simulator</p>
                 <p className="text-[11px] text-slate-500">Test workflows as different approvers:</p>
@@ -109,6 +134,7 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
                     <button
                       key={u.role}
                       onClick={() => handleSwitchRole(u)}
+                      role="menuitem"
                       className={`w-full flex items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-indigo-50/70 ${
                         isActive ? 'bg-indigo-50 font-semibold text-indigo-900' : 'text-slate-700'
                       }`}
@@ -148,6 +174,7 @@ export default function Navbar({ onMenuClick, currentPage, onOpenCommandPalette 
           onClick={handleLogout}
           className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors font-medium"
           title="Logout"
+          aria-label="Logout"
         >
           <FiLogOut />
           <span className="hidden md:inline">Logout</span>

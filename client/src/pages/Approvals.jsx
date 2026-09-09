@@ -8,6 +8,8 @@ import API from '../services/api';
 import PageHeader from '../components/common/PageHeader';
 import EmptyState from '../components/common/EmptyState';
 import RequestStatusBadge from '../components/requests/RequestStatusBadge';
+import StatusBadge from '../components/common/StatusBadge';
+import { REPAIR_STATUS_META, RETURN_STATUS_META, TRANSFER_STATUS_META, DISPOSAL_STATUS_META } from '../utils/statusBadges';
 import RequestDetailModal from '../components/requests/RequestDetailModal';
 import { SkeletonTable } from '../components/common/Skeleton';
 import {
@@ -306,9 +308,7 @@ export default function Approvals() {
                       <td className="px-6 py-4 text-slate-600 max-w-xs truncate">{r.issueDescription}</td>
                       <td className="px-6 py-4 font-bold text-slate-900">{formatCurrency(r.estimatedCost || 0, r.currency)}</td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-amber-100 text-amber-800">
-                          {r.status.replace('_', ' ')}
-                        </span>
+                        <StatusBadge status={r.status} map={REPAIR_STATUS_META} />
                       </td>
                       <td className="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
                         {r.status === 'pending_manager' && (
@@ -375,9 +375,7 @@ export default function Approvals() {
                       <td className="px-6 py-4 font-semibold text-slate-900">{ret.employee?.name}</td>
                       <td className="px-6 py-4 text-slate-600">{ret.reason}</td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-pink-100 text-pink-800">
-                          {ret.status.replace('_', ' ')}
-                        </span>
+                        <StatusBadge status={ret.status} map={RETURN_STATUS_META} />
                       </td>
                       <td className="px-6 py-4 text-right">
                         <a
@@ -418,9 +416,7 @@ export default function Approvals() {
                       <td className="px-6 py-4 font-semibold text-slate-900">{t.asset?.name}</td>
                       <td className="px-6 py-4 font-bold text-indigo-700">{t.sourceCompany} → {t.destinationCompany}</td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-amber-100 text-amber-800">
-                          {t.status.replace('_', ' ')}
-                        </span>
+                        <StatusBadge status={t.status} map={TRANSFER_STATUS_META} />
                       </td>
                       <td className="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
                         {t.status === 'pending_manager' && (
@@ -479,9 +475,7 @@ export default function Approvals() {
                       <td className="px-6 py-4 font-semibold text-slate-900">{d.asset?.name}</td>
                       <td className="px-6 py-4 text-slate-600">{d.method} - {d.reason}</td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-amber-100 text-amber-800">
-                          {d.status.replace('_', ' ')}
-                        </span>
+                        <StatusBadge status={d.status} map={DISPOSAL_STATUS_META} />
                       </td>
                       <td className="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
                         {d.status === 'pending_manager' && (

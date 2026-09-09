@@ -16,6 +16,8 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
+import StatusBadge from '../components/common/StatusBadge';
+import { PROCUREMENT_STATUS_META } from '../utils/statusBadges';
 
 export default function ProcurementPage() {
   const { user } = useSelector((state) => state.auth);
@@ -82,22 +84,6 @@ export default function ProcurementPage() {
     if (filterStatus === 'all') return true;
     return o.status === filterStatus;
   });
-
-  const getStatusBadge = (status) => {
-    const map = {
-      procurement_manager_pending: { label: 'Pending Manager Approval', color: 'bg-amber-100 text-amber-800' },
-      it_procurement_pending: { label: 'IT Purchase Setup', color: 'bg-blue-100 text-blue-800' },
-      accounts_pending: { label: 'Accounts PO & Checklist', color: 'bg-purple-100 text-purple-800' },
-      payment_approval_pending: { label: 'Pending Payment Approval', color: 'bg-yellow-100 text-yellow-800' },
-      payment_approved: { label: 'Payment Approved', color: 'bg-teal-100 text-teal-800' },
-      procurement_delivered: { label: 'Asset Delivered (Pending IT)', color: 'bg-sky-100 text-sky-800' },
-      it_delivery_check: { label: 'Delivery Verification', color: 'bg-indigo-100 text-indigo-800' },
-      asset_registration: { label: 'Ready for Registration', color: 'bg-emerald-100 text-emerald-800 font-bold' },
-      closed: { label: 'Completed', color: 'bg-slate-100 text-slate-700' },
-    };
-    const b = map[status] || { label: status, color: 'bg-slate-100 text-slate-700' };
-    return <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${b.color}`}>{b.label}</span>;
-  };
 
   return (
     <div className="space-y-6">
@@ -195,7 +181,7 @@ export default function ProcurementPage() {
                       </div>
                       <div className="text-[11px] text-slate-500">{o.vendor || 'Vendor to be selected'}</div>
                     </td>
-                    <td className="py-3 px-4">{getStatusBadge(o.status)}</td>
+                    <td className="py-3 px-4"><StatusBadge status={o.status} map={PROCUREMENT_STATUS_META} /></td>
                     <td className="py-3 px-4 text-right space-x-2">
                       {o.status === 'asset_registration' ? (
                         <button

@@ -56,6 +56,32 @@
   .toast-custom {
     @apply !bg-white !text-slate-800 border border-slate-200 shadow-lg rounded-xl !max-w-md;
   }
+
+  /* Dark scrollbars (sidebar nav, notification lists) */
+  .dark-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #334155 transparent;
+  }
+  .dark-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .dark-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-slate-700 rounded-full;
+  }
+  .dark-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-600;
+  }
+
+  /* Respect users who prefer reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
@@ -121,6 +147,10 @@
   }
   .tab-active {
     @apply border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 hover:border-indigo-600 hover:text-white hover:bg-indigo-600;
+  }
+  .skeleton-shimmer {
+    @apply rounded-lg bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 animate-shimmer;
+    background-size: 200% 100%;
   }
 }
 
