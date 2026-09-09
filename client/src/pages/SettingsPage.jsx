@@ -8,6 +8,8 @@ import {
   FiLayers,
   FiPlus,
   FiTrash2,
+  FiMail,
+  FiSend,
 } from 'react-icons/fi';
 import API from '../services/api';
 import toast from 'react-hot-toast';
@@ -20,10 +22,22 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
 
   const [defaultCurrency, setDefaultCurrency] = useState('INR');
-  const [qrBaseUrl, setQrBaseUrl] = useState('http://localhost:5174/asset-view');
+  const [qrBaseUrl, setQrBaseUrl] = useState(`${window.location.origin}/asset-view`);
   const [companies, setCompanies] = useState([]);
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
+
+  const [emailHost, setEmailHost] = useState('');
+  const [emailPort, setEmailPort] = useState(587);
+  const [emailUser, setEmailUser] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailFrom, setEmailFrom] = useState('');
+  const [emailSecure, setEmailSecure] = useState(false);
+  const [emailPasswordSet, setEmailPasswordSet] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+
+  const isAdmin = user?.role === 'ADMIN';
 
   const fetchSettings = async () => {
     try {
@@ -31,7 +45,7 @@ export default function SettingsPage() {
       const res = await API.get('/settings');
       const val = res.data.data || {};
       setDefaultCurrency(val.defaultCurrency || 'INR');
-      setQrBaseUrl(val.qrBaseUrl || 'http://localhost:5174/asset-view');
+      setQrBaseUrl(val.qrBaseUrl || `${window.location.origin}/asset-view`);
       setCompanies(val.companies || []);
     } catch (err) {
       toast.error('Failed to load settings');
@@ -40,8 +54,26 @@ export default function SettingsPage() {
     }
   };
 
+  const fetchEmailSettings = async () => {
+    try {
+      const res = await API.get('/settings/email');
+      const val = res.data.data || {};
+      setEmailHost(val.host || '');
+      setEmailPort(val.port || 587);
+      setEmailUser(val.user || '');
+      setEmailFrom(val.from || '');
+      setEmailSecure(Boolean(val.secure));
+      setEmailPasswordSet(Boolean(val.passwordSet));
+      setEmailPassword('');
+    } catch (err) {
+      // non-admin or not configured — leave defaults
+    }
+  };
+
   useEffect(() => {
     fetchSettings();
+    if (isAdmin) fetchEmailSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSave = async () => {
@@ -57,6 +89,40 @@ export default function SettingsPage() {
       toast.error('Failed to save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveEmail = async () => {
+    try {
+      setSavingEmail(true);
+      const payload = {
+        host: emailHost,
+        port: Number(emailPort),
+        user: emailUser,
+        from: emailFrom,
+        secure: emailSecure,
+      };
+      if (emailPassword && emailPassword.trim()) payload.pass = emailPassword.trim();
+      const res = await API.put('/settings/email', payload);
+      setEmailPasswordSet(Boolean(res.data.data?.passwordSet) || Boolean(payload.pass));
+      setEmailPassword('');
+      toast.success('Email settings saved');
+    } catch (err) {
+      toast.error('Failed to save email settings');
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    try {
+      setTestingEmail(true);
+      const res = await API.post('/settings/email/test');
+      toast.success(res.data.message || 'Test email sent');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send test email');
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -84,8 +150,6 @@ export default function SettingsPage() {
     setCompanies(companies.filter((c) => c.code !== code));
     toast.success(`Entity removed. Click Save Changes.`);
   };
-
-  const isAdmin = user?.role === 'ADMIN';
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -196,6 +260,75 @@ export default function SettingsPage() {
               </div>
             )}
           </div>
+
+          {/* Email / SMTP Notifications */}
+          {isAdmin && (
+            <div className="card p-6 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <FiMail className="text-indigo-600" /> Email Notifications (SMTP)
+                </h3>
+                <span className="chip bg-indigo-50 text-indigo-600 border border-indigo-100">
+                  {emailPasswordSet || emailHost ? 'Configured' : 'Not configured'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-500">
+                Every in-app notification is also emailed when SMTP is configured. Saved values override
+                environment <code className="text-xs bg-slate-100 px-1 py-0.5 rounded">SMTP_*</code> credentials.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="label">SMTP Host</label>
+                  <input type="text" value={emailHost} onChange={(e) => setEmailHost(e.target.value)} className="input" placeholder="smtp.gmail.com" />
+                </div>
+                <div>
+                  <label className="label">Port</label>
+                  <input type="number" value={emailPort} onChange={(e) => setEmailPort(e.target.value)} className="input" placeholder="587" />
+                </div>
+                <div>
+                  <label className="label">Username</label>
+                  <input type="text" value={emailUser} onChange={(e) => setEmailUser(e.target.value)} className="input" placeholder="notifications@your-domain.com" />
+                </div>
+                <div>
+                  <label className="label">Password / App Password</label>
+                  <input
+                    type="password"
+                    value={emailPassword}
+                    onChange={(e) => setEmailPassword(e.target.value)}
+                    className="input"
+                    placeholder={emailPasswordSet ? '•••••••• (leave blank to keep)' : 'Enter password'}
+                  />
+                </div>
+                <div>
+                  <label className="label">From Address</label>
+                  <input type="text" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} className="input" placeholder="AssetFlow <noreply@your-domain.com>" />
+                </div>
+                <div className="flex items-center gap-2 pt-6">
+                  <input
+                    type="checkbox"
+                    id="emailSecure"
+                    checked={emailSecure}
+                    onChange={(e) => setEmailSecure(e.target.checked)}
+                    className="w-4 h-4 rounded accent-indigo-600"
+                  />
+                  <label htmlFor="emailSecure" className="text-sm text-slate-700">Use TLS / SSL (usually enabled for port 465)</label>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <button onClick={handleSaveEmail} disabled={savingEmail} className="btn-primary">
+                  <FiSave className="text-base" /> {savingEmail ? 'Saving…' : 'Save Email Settings'}
+                </button>
+                <button
+                  onClick={handleTestEmail}
+                  disabled={testingEmail || !emailHost}
+                  className="btn-secondary"
+                  title={!emailHost ? 'Set an SMTP host first' : 'Send a test email to your account'}
+                >
+                  <FiSend className="text-base" /> {testingEmail ? 'Sending…' : 'Send Test Email'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Approver Groups */}
           <div className="card p-6 space-y-4">

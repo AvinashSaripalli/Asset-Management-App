@@ -42,7 +42,7 @@ export default function CompanyTransferPage() {
   const fetchAssets = async () => {
     try {
       const res = await API.get('/assets?limit=100');
-      setAssets((res.data.assets || []).filter((a) => a.status !== 'DISPOSED'));
+      setAssets((res.data.data || []).filter((a) => a.status !== 'DISPOSED'));
     } catch (err) {
       console.error(err);
     }

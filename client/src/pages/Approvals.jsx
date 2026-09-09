@@ -104,7 +104,7 @@ export default function Approvals() {
   const loadAssets = async () => {
     try {
       const res = await API.get('/assets?status=AVAILABLE&limit=500');
-      setAvailableAssets(res.data.assets || []);
+      setAvailableAssets(res.data.data || []);
     } catch {
       setAvailableAssets([]);
     }

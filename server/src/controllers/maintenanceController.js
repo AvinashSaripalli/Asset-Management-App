@@ -27,10 +27,12 @@ export const createMaintenance = async (req, res, next) => {
       },
     });
 
-    await prisma.asset.update({
-      where: { id: assetId },
-      data: { status: asset.status === 'ACTIVE' ? 'IN_MAINTENANCE' : asset.status },
-    });
+    if (asset.status !== 'LOST' && asset.status !== 'DISPOSED') {
+      await prisma.asset.update({
+        where: { id: assetId },
+        data: { status: 'UNDER_REPAIR' },
+      });
+    }
 
     await logActivity({
       userId: req.user.id,

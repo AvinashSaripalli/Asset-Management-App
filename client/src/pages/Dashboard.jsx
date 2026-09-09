@@ -208,15 +208,15 @@ export default function Dashboard() {
     },
   ];
 
-  const statusChartData = (stats?.statusDistribution || []).map((s) => ({
-    name: s.status,
-    value: s._count.id,
-    color: STATUS_COLORS[s.status] || '#94a3b8',
+  const statusChartData = Object.entries(stats?.assetsByStatus || {}).map(([status, value]) => ({
+    name: status,
+    value,
+    color: STATUS_COLORS[status] || '#94a3b8',
   }));
 
-  const categoryChartData = (stats?.categoryDistribution || []).map((c) => ({
-    name: c.category?.name || 'Uncategorized',
-    count: c._count.id,
+  const categoryChartData = (stats?.categoryBreakdown || []).map((c) => ({
+    name: c.name,
+    count: c.count,
   }));
 
   if (loading && !stats) {

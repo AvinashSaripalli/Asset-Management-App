@@ -27,10 +27,10 @@ export default function UserTransferPage() {
       setLoading(true);
       const [assetsRes, usersRes] = await Promise.all([
         API.get('/assets?limit=100'),
-        API.get('/users'),
+        API.get('/users/directory'),
       ]);
-      setAssets((assetsRes.data.assets || []).filter((a) => a.status !== 'DISPOSED'));
-      setUsers(usersRes.data.users || []);
+      setAssets((assetsRes.data.data || []).filter((a) => a.status !== 'DISPOSED'));
+      setUsers(usersRes.data.data || []);
     } catch (err) {
       toast.error('Failed to load assets and employees');
     } finally {

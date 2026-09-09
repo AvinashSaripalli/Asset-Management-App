@@ -168,7 +168,7 @@ async function main() {
     update: {
       value: {
         defaultCurrency: 'INR',
-        qrBaseUrl: 'http://localhost:5174/asset-view',
+        qrBaseUrl: '',
         companies: [
           { code: 'KNPL', name: 'KN Prime Limited (HQ Mumbai)' },
           { code: 'KNPL-BLR', name: 'KN Technologies Bangalore' },
@@ -180,7 +180,7 @@ async function main() {
       key: 'general_config',
       value: {
         defaultCurrency: 'INR',
-        qrBaseUrl: 'http://localhost:5174/asset-view',
+        qrBaseUrl: '',
         companies: [
           { code: 'KNPL', name: 'KN Prime Limited (HQ Mumbai)' },
           { code: 'KNPL-BLR', name: 'KN Technologies Bangalore' },
