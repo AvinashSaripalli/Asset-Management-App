@@ -82,7 +82,7 @@ body{background:#f2f4f8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
       <div class="code">${esc(asset.assetCode)}</div>
     </div>
     <div class="body">
-      ${row('Status', '')}<div class="row" style="border:none"><div class="lb">Status</div><div class="val"><span class="pill" style="background:${color}">${esc(asset.status.replace(/_/g, ' ').toLowerCase())}</span></div></div>
+      <div class="row" style="border:none"><div class="lb">Status</div><div class="val"><span class="pill" style="background:${color}">${esc(asset.status.replace(/_/g, ' ').toLowerCase())}</span></div></div>
       ${row('Tag', asset.tagNumber || '--')}
       ${row('Category', asset.category?.name || '--')}
       ${row('Brand', asset.brand || '--')}

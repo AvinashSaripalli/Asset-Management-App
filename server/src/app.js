@@ -37,6 +37,9 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import { publicAssetView } from './controllers/publicController.js';
 
+app.get('/api/health', (req, res) =>
+  res.status(200).json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() })
+);
 app.get('/asset-view/:code', publicAssetView);
 
 app.use('/api/auth', authRoutes);

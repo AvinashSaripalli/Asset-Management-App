@@ -1,4 +1,5 @@
 export const COMPANY_CODES = {
+  'KN Advisors Private Limited': 'KNPL',
   'Karncy Ventures Private Limited': 'KVPL',
   'KN Advisors Private Limited - Hyderabad': 'KNPL-HYD',
   'KN Advisors Private Limited - Hanuman Junction': 'KNPL-HJ',
@@ -63,7 +64,20 @@ const MOBILE = ['OS', 'RAM', 'STORAGE'];
 const NETWORK = ['IP_ADDRESS', 'MAC_ADDRESS', 'HOSTNAME'];
 
 export function getCompanyCode(companyName) {
-  return COMPANY_CODES[companyName] || 'KN';
+  if (!companyName) return 'KNPL';
+  const trimmed = String(companyName).trim();
+  const codes = Object.values(COMPANY_CODES);
+  const matchedCode = codes.find((c) => c.toLowerCase() === trimmed.toLowerCase());
+  if (matchedCode) return matchedCode;
+  if (trimmed.toUpperCase() === 'KNPL') return 'KNPL';
+
+  if (COMPANY_CODES[trimmed]) return COMPANY_CODES[trimmed];
+  const foundEntry = Object.entries(COMPANY_CODES).find(
+    ([name]) => name.toLowerCase() === trimmed.toLowerCase() || name.toLowerCase().includes(trimmed.toLowerCase())
+  );
+  if (foundEntry) return foundEntry[1];
+
+  return 'KNPL';
 }
 
 export function getCategoryCode(category) {

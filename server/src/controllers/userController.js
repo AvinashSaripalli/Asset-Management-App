@@ -24,7 +24,16 @@ export const getUsers = async (req, res, next) => {
 export const getUserDirectory = async (req, res, next) => {
   try {
     const users = await prisma.user.findMany({
-      select: { id: true, name: true, email: true, role: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        department: true,
+        designation: true,
+        company: true,
+        phone: true,
+      },
       orderBy: { name: 'asc' },
     });
     res.status(200).json({ data: users });

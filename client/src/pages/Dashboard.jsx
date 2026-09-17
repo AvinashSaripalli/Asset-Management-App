@@ -66,7 +66,7 @@ export default function Dashboard() {
           API.get('/procurements'),
         ]);
 
-        const allApprs = apprRes.data.requests || [];
+        const allApprs = Array.isArray(apprRes.data.data) ? apprRes.data.data : apprRes.data.requests || [];
         setPendingApprovalsCount(allApprs.length);
         setRepairsCount((repRes.data.data || []).filter((r) => !['completed', 'unrepairable'].includes(r.status)).length);
         setReturnsCount((retRes.data.data || []).filter((r) => r.status !== 'completed').length);

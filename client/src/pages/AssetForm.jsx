@@ -423,7 +423,6 @@ export default function AssetForm() {
           onChange={handleChange}
           className={plainInput}
           placeholder={placeholders[f.key] || ''}
-          readOnly
         />
       </div>
     ));

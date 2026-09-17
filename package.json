@@ -4,11 +4,14 @@
   "description": "Full-stack Asset Management Web Application",
   "private": true,
   "scripts": {
-    "server": "cd server && npm run dev",
-    "client": "cd client && npm run dev",
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
-    "db:migrate": "cd server && npx prisma migrate dev",
-    "db:seed": "cd server && node src/utils/seed.js"
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,magenta\" \"npm run server\" \"npm run client\"",
+    "build": "npm --prefix client run build",
+    "start": "concurrently \"npm --prefix server run start\" \"npm --prefix client run preview\"",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test": "node server/test_all_modules.js"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",

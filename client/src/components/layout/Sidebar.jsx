@@ -22,6 +22,7 @@ import {
   FiUpload,
   FiLogOut,
   FiShield,
+  FiUsers,
 } from 'react-icons/fi';
 import { useDispatch } from 'react-redux';
 import { logout } from '../../features/auth/authSlice';
@@ -33,8 +34,8 @@ const navSections = [
     items: [
       { to: '/dashboard', icon: FiLayout, label: 'Dashboard Hub', roles: ['ADMIN', 'MANAGER', 'VIEWER', 'HR', 'IT', 'ACCOUNTS'] },
       { to: '/assets', icon: FiBox, label: 'Asset Register', roles: ['ADMIN', 'MANAGER', 'VIEWER', 'HR', 'IT', 'ACCOUNTS'] },
-      { to: '/assets/new', icon: FiPlusCircle, label: 'Register Asset', roles: ['ADMIN', 'IT'] },
-      { to: '/assets/import', icon: FiUpload, label: 'Bulk Import', roles: ['ADMIN', 'MANAGER'] },
+      { to: '/assets/new', icon: FiPlusCircle, label: 'Register Asset', roles: ['ADMIN', 'MANAGER', 'IT'] },
+      { to: '/assets/import', icon: FiUpload, label: 'Bulk Import', roles: ['ADMIN', 'MANAGER', 'IT'] },
     ],
   },
   {
@@ -50,6 +51,7 @@ const navSections = [
     items: [
       { to: '/procurement', icon: FiShoppingCart, label: 'Procurement', roles: ['ADMIN', 'IT', 'ACCOUNTS', 'MANAGER'] },
       { to: '/repairs', icon: FiTool, label: 'Repairs', roles: ['ADMIN', 'IT', 'MANAGER', 'ACCOUNTS', 'HR', 'VIEWER'] },
+      { to: '/maintenance', icon: FiTool, label: 'Maintenance Log', roles: ['ADMIN', 'MANAGER', 'IT'] },
       { to: '/returns', icon: FiCornerDownLeft, label: 'Return Asset', roles: ['ADMIN', 'HR', 'IT', 'MANAGER'] },
       { to: '/transfers/company', icon: FiRepeat, label: 'Inter-Company Transfer', roles: ['ADMIN', 'IT', 'MANAGER', 'HR'] },
       { to: '/transfers/user', icon: FiUserCheck, label: 'User Transfer', roles: ['ADMIN', 'IT'] },
@@ -63,6 +65,7 @@ const navSections = [
       { to: '/audit-log', icon: FiFileText, label: 'Audit Trail', roles: ['ADMIN', 'MANAGER', 'IT'] },
       { to: '/categories', icon: FiFolder, label: 'Categories', roles: ['ADMIN', 'MANAGER', 'IT'] },
       { to: '/locations', icon: FiMapPin, label: 'Locations', roles: ['ADMIN', 'MANAGER', 'IT'] },
+      { to: '/users', icon: FiUsers, label: 'User Directory', roles: ['ADMIN'] },
       { to: '/settings', icon: FiSettings, label: 'Settings', roles: ['ADMIN', 'MANAGER'] },
     ],
   },

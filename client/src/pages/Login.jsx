@@ -194,22 +194,23 @@ export default function Login() {
               <div className="flex-1 h-px bg-slate-200" />
             </div>
 
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {[
-                { label: 'Admin', email: 'admin@example.com', pw: 'Admin@123', color: 'border-indigo-200 hover:border-indigo-400 bg-indigo-50/50' },
-                { label: 'Manager', email: 'manager@example.com', pw: 'Manager@123', color: 'border-amber-200 hover:border-amber-400 bg-amber-50/50' },
-                { label: 'Viewer', email: 'viewer@example.com', pw: 'Viewer@123', color: 'border-emerald-200 hover:border-emerald-400 bg-emerald-50/50' },
+                { label: 'Admin', email: 'admin@example.com', pw: 'Admin@123', color: 'border-indigo-200 hover:border-indigo-400 bg-indigo-50/40' },
+                { label: 'Manager', email: 'manager@example.com', pw: 'Manager@123', color: 'border-amber-200 hover:border-amber-400 bg-amber-50/40' },
+                { label: 'IT Admin', email: 'it@example.com', pw: 'It@12345', color: 'border-sky-200 hover:border-sky-400 bg-sky-50/40' },
+                { label: 'HR Lead', email: 'hr@example.com', pw: 'Hr@12345', color: 'border-pink-200 hover:border-pink-400 bg-pink-50/40' },
+                { label: 'Accounts', email: 'accounts@example.com', pw: 'Accounts@123', color: 'border-violet-200 hover:border-violet-400 bg-violet-50/40' },
+                { label: 'Employee', email: 'viewer@example.com', pw: 'Viewer@123', color: 'border-emerald-200 hover:border-emerald-400 bg-emerald-50/40' },
               ].map((demo) => (
                 <button
                   key={demo.label}
                   type="button"
                   onClick={() => quickFill(demo.email, demo.pw)}
-                  className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm transition-all duration-200 hover:shadow-sm ${demo.color}`}
+                  className={`flex flex-col text-left p-2.5 rounded-xl border text-xs transition-all duration-200 hover:shadow-sm ${demo.color}`}
                 >
-                  <span className="font-medium text-slate-700">{demo.label} account</span>
-                  <span className="text-slate-400 text-xs">
-                    Tap to fill <span className="inline-block ml-1">→</span>
-                  </span>
+                  <span className="font-bold text-slate-800">{demo.label}</span>
+                  <span className="text-[10px] text-slate-500 font-mono truncate">{demo.email}</span>
                 </button>
               ))}
             </div>

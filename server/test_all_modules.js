@@ -223,7 +223,33 @@ async function runTests() {
   console.log(`   In-Warranty Assets Count: ${inWarranty}`);
   console.log(`   Total Disposals Logged: ${totalDisposals}`);
 
+  console.log('\n🧹 Cleaning up test records from database...');
+  await cleanupTestRecords();
+  console.log('✨ Test database restored cleanly.');
+
   console.log('\n🎉 ALL ENTERPRISE ASSET LIFECYCLES PASSED FULL SYSTEM VERIFICATION!');
+}
+
+async function cleanupTestRecords() {
+  try {
+    await prisma.returnItem.deleteMany({
+      where: { returnRequest: { returnNumber: { startsWith: 'RET-TEST' } } },
+    });
+    await prisma.returnRequest.deleteMany({
+      where: { returnNumber: { startsWith: 'RET-TEST' } },
+    });
+    await prisma.repairRequest.deleteMany({
+      where: { ticketNumber: { startsWith: 'REP-TEST' } },
+    });
+    await prisma.companyTransfer.deleteMany({
+      where: { transferNumber: { startsWith: 'TRF-TEST' } },
+    });
+    await prisma.disposalRequest.deleteMany({
+      where: { disposalNumber: { startsWith: 'DSP-TEST' } },
+    });
+  } catch (err) {
+    console.warn('Cleanup note:', err.message);
+  }
 }
 
 runTests()
@@ -232,5 +258,6 @@ runTests()
     process.exit(1);
   })
   .finally(async () => {
+    await cleanupTestRecords();
     await prisma.$disconnect();
   });

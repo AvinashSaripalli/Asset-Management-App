@@ -57,18 +57,21 @@ export default function ReportsPage() {
 
     const rows = reportData.data;
     const headers = Object.keys(rows[0]);
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((r) => headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(',')),
+    ].join('\r\n');
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${activeReport}-report-${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.download = `${activeReport}-report-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('CSV downloaded');
+    URL.revokeObjectURL(url);
+    toast.success('CSV downloaded successfully');
   };
 
   const handlePrint = () => {

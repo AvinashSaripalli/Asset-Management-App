@@ -82,7 +82,8 @@ export default function CommandPalette({ isOpen, onClose }) {
       setSearchingAssets(true);
       try {
         const res = await API.get(`/assets?search=${encodeURIComponent(query)}&limit=5`);
-        setLiveAssets(res.data.data?.assets || res.data.assets || []);
+        const assetsList = Array.isArray(res.data.data) ? res.data.data : res.data.data?.assets || res.data.assets || [];
+        setLiveAssets(assetsList);
       } catch (e) {
         // ignore
       } finally {
