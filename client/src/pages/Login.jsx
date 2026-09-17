@@ -78,7 +78,7 @@ export default function Login() {
         </div>
 
         <div className="relative">
-          <h1 className="text-4xl xl:text-5xl font-bold leading-tight mb-4">
+          <h1 className="text-4xl xl:text-5xl font-bold leading-tight mb-4 text-white">
             Manage every asset
             <span className="text-indigo-300"> with confidence</span>
           </h1>

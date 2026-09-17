@@ -79,7 +79,7 @@ export default function Register() {
         </div>
 
         <div className="relative">
-          <h2 className="text-3xl font-bold leading-tight mb-4">
+          <h2 className="text-3xl font-bold leading-tight mb-4 text-white">
             Join teams that
             <span className="text-indigo-300"> stay organized</span>
           </h2>
