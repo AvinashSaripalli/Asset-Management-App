@@ -1,0 +1,59 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+
+import { allowedOrigins } from './config/env.js';
+import { securityHeaders, requestId, requireTrustedProxy } from './middlewares/security.js';
+import { apiLimiter, authLimiter } from './middlewares/rateLimit.js';
+import { csrfProtect } from './middlewares/csrf.js';
+import authRoutes from './routes/authRoutes.js';
+import assetRoutes from './routes/assetRoutes.js';
+import floorAuditRoutes from './routes/floorAuditRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
+import metaRoutes from './routes/metaRoutes.js';
+import { errorHandler } from './middlewares/errorMiddleware.js';
+
+const app = express();
+
+app.set('trust proxy', requireTrustedProxy());
+app.disable('x-powered-by');
+
+app.use(requestId);
+app.use(securityHeaders);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const error = new Error('Origin not allowed by CORS');
+      error.statusCode = 403;
+      return callback(error);
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime() });
+});
+
+app.use('/api', apiLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use(csrfProtect);
+
+app.use('/api/auth', authRoutes);
+app.use('/api/assets', assetRoutes);
+app.use('/api/floor-audits', floorAuditRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api', metaRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({ message: 'Route not found' });
+});
+
+app.use(errorHandler);
+
+export default app;

@@ -1,0 +1,26 @@
+{
+  "name": "enterprise-asset-management",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Clean Modular Enterprise Asset Management (JS + MUI sx + Prisma)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "test": "npm --prefix server test",
+    "test:e2e": "npm --prefix server run test:e2e",
+    "test:e2e:mfa": "npm --prefix server run test:e2e:mfa",
+    "db:push": "npm --prefix server run db:push",
+    "db:generate": "npm --prefix server run db:generate",
+    "db:seed": "npm --prefix server run db:seed",
+    "db:migrate": "npm --prefix server run migrate",
+    "db:migrate:deploy": "npm --prefix server run migrate:deploy",
+    "db:migrate:status": "npm --prefix server run migrate:status"
+  },
+  "devDependencies": {
+    "prisma": "^5.22.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0"
+  }
+}

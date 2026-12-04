@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: asset_management
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/asset_management?schema=public
+      APP_DATABASE_URL: postgresql://eam_app:eam_app_local_dev_pw@localhost:5432/asset_management?schema=public
+      JWT_SECRET: ci-only-secret-do-not-use-in-production-0123456789abcdef
+      JWT_EXPIRES_IN: 12h
+      NODE_ENV: test
+      PORT: 5000
+      CLIENT_URL: http://localhost:5174
+      TRUST_PROXY: 0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: server
+        run: npm run db:generate
+
+      - name: Run domain unit tests
+        working-directory: server
+        run: npm test
+
+      - name: Apply database migrations
+        working-directory: server
+        run: npm run migrate:deploy
+
+      - name: Apply roles, auth function, and row-level security
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d asset_management -v ON_ERROR_STOP=1 -f prisma/security/roles.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d asset_management -v ON_ERROR_STOP=1 -f prisma/security/auth.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d asset_management -v ON_ERROR_STOP=1 -f prisma/security/rls.sql
+
+      - name: Seed demo data
+        working-directory: server
+        run: npm run db:seed
+
+      - name: Run role-based E2E under RLS
+        working-directory: server
+        run: |
+          npm start &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:5000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:e2e && npm run test:e2e:mfa
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Build client
+        working-directory: client
+        run: npm run build

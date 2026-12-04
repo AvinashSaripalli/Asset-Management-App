@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../server/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  IT
+  HR
+  FINANCE
+  MANAGER
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  OFFBOARDING
+  EXITED
+}
+
+enum AssetStatus {
+  AVAILABLE
+  RESERVED
+  ASSIGNED
+  UNDER_REPAIR
+  RETURNED
+  DISPOSED
+  LOST
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum CustodyEventType {
+  ISSUED
+  RETURNED
+  TRANSFERRED
+  REPAIR_OUT
+  REPAIR_IN
+  DISPOSED
+}
+
+enum RepairPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RepairStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  UNREPAIRABLE
+}
+
+model Organization {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  isInternal Boolean  @default(false)
+  plan       String   @default("ENTERPRISE")
+  currency   String   @default("INR")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  users         User[]
+  locations     Location[]
+  categories    Category[]
+  assets        Asset[]
+  custodyEvents CustodyEvent[]
+  repairs       RepairTicket[]
+  floorAudits   FloorAudit[]
+  auditLogs     AuditLog[]
+  sessions      Session[]
+}
+
+model Session {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent      String?
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+  lastUsedAt     DateTime     @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model User {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String?
+  name           String
+  email          String       @unique
+  password       String?
+  role           UserRole     @default(EMPLOYEE)
+  isOperator     Boolean      @default(false)
+  isMspOperator  Boolean      @default(false)
+  department     String?
+  designation    String?
+  phone          String?
+  status         UserStatus   @default(ACTIVE)
+  tokenVersion   Int          @default(0)
+  failedLoginAttempts Int      @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  mfaEnabled     Boolean      @default(false)
+  mfaSecret      String?
+  mfaPendingSecret String?
+  mfaRecoveryCodes String[]   @default([])
+  mfaEnabledAt   DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  assignedAssets  Asset[]        @relation("AssetAssignee")
+  custodyHeld     CustodyEvent[] @relation("CustodyHolder")
+  custodyActions  CustodyEvent[] @relation("CustodyActor")
+  reportedRepairs RepairTicket[] @relation("RepairReporter")
+  floorAudits     FloorAudit[]   @relation("FloorAuditor")
+  auditLogs       AuditLog[]
+  sessions        Session[]
+
+  @@unique([organizationId, employeeId])
+  @@index([organizationId])
+}
+
+model Location {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String
+  building       String?
+  floor          String?
+  city           String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  assets      Asset[]
+  floorAudits FloorAudit[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model Category {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String
+  code               String
+  depreciationMethod String       @default("SLM")
+  usefulLifeYears    Int          @default(3)
+  salvagePercent     Float        @default(5)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  assets Asset[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model Asset {
+  id             String         @id @default(uuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetCode      String
+  tagNumber      String?
+  serialNumber   String?
+  name           String
+  brand          String?
+  model          String?
+  categoryId     String
+  category       Category       @relation(fields: [categoryId], references: [id])
+  locationId     String?
+  location       Location?      @relation(fields: [locationId], references: [id])
+  assignedToId   String?
+  assignedTo     User?          @relation("AssetAssignee", fields: [assignedToId], references: [id])
+  status         AssetStatus    @default(AVAILABLE)
+  condition      AssetCondition @default(GOOD)
+  purchaseDate   DateTime?
+  purchasePrice  Float          @default(0)
+  currentValue   Float          @default(0)
+  currency       String         @default("INR")
+  warrantyEnd    DateTime?
+  vendor         String?
+  invoiceNumber  String?
+  notes          String?
+  specs          Json?
+  disposalMethod String?
+  salvageValue   Float?
+  disposalNotes  String?
+  disposedAt     DateTime?
+  archivedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  custodyEvents CustodyEvent[]
+  repairs       RepairTicket[]
+
+  @@unique([organizationId, assetCode])
+  @@index([organizationId, status])
+  @@index([assignedToId])
+}
+
+model CustodyEvent {
+  id             String           @id @default(uuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId        String
+  asset          Asset            @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?            @relation("CustodyHolder", fields: [userId], references: [id])
+  performedById  String
+  performedBy    User             @relation("CustodyActor", fields: [performedById], references: [id])
+  eventType      CustodyEventType
+  condition      AssetCondition   @default(GOOD)
+  receiptNumber  String?
+  signatureData  String?
+  notes          String?
+  createdAt      DateTime         @default(now())
+
+  @@index([organizationId, assetId])
+}
+
+model RepairTicket {
+  id               String         @id @default(uuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId          String
+  asset            Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  reportedById     String
+  reportedBy       User           @relation("RepairReporter", fields: [reportedById], references: [id])
+  vendor           String?
+  issueDescription String
+  priority         RepairPriority @default(MEDIUM)
+  status           RepairStatus   @default(OPEN)
+  estimatedCost    Float          @default(0)
+  actualCost       Float          @default(0)
+  resolutionNotes  String?
+  openedAt         DateTime       @default(now())
+  completedAt      DateTime?
+
+  @@index([organizationId, assetId])
+}
+
+model FloorAudit {
+  id                String       @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  locationId        String
+  location          Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  auditorId         String
+  auditor           User         @relation("FloorAuditor", fields: [auditorId], references: [id])
+  certificateNo     String
+  totalExpected     Int          @default(0)
+  verifiedCount     Int          @default(0)
+  mislocatedCount   Int          @default(0)
+  missingCount      Int          @default(0)
+  unregisteredCount Int          @default(0)
+  reconciledIds     Json?
+  remarks           String?
+  completedAt       DateTime     @default(now())
+
+  @@index([organizationId, locationId])
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String?
+  actor          User?        @relation(fields: [actorId], references: [id])
+  action         String
+  entityType     String
+  entityId       String
+  summary        String
+  changes        Json?
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}

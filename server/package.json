@@ -1,0 +1,35 @@
+{
+  "name": "eam-server",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test \"src/**/*.test.js\"",
+    "test:e2e": "node scripts/e2e-permissions.mjs",
+    "test:e2e:mfa": "node scripts/e2e-mfa.mjs",
+    "db:push": "prisma db push --schema=../prisma/schema.prisma",
+    "db:generate": "prisma generate --schema=../prisma/schema.prisma",
+    "db:seed": "node src/utils/seed.js",
+    "migrate": "prisma migrate dev --schema=../prisma/schema.prisma",
+    "migrate:deploy": "prisma migrate deploy --schema=../prisma/schema.prisma",
+    "migrate:status": "prisma migrate status --schema=../prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7",
+    "prisma": "^5.22.0"
+  }
+}
