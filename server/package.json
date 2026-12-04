@@ -12,6 +12,7 @@
     "db:push": "prisma db push --schema=../prisma/schema.prisma",
     "db:generate": "prisma generate --schema=../prisma/schema.prisma",
     "db:seed": "node src/utils/seed.js",
+    "create-admin": "node scripts/create-admin.mjs",
     "migrate": "prisma migrate dev --schema=../prisma/schema.prisma",
     "migrate:deploy": "prisma migrate deploy --schema=../prisma/schema.prisma",
     "migrate:status": "prisma migrate status --schema=../prisma/schema.prisma"

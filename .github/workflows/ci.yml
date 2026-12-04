@@ -88,3 +88,6 @@ jobs:
       - name: Build client
         working-directory: client
         run: npm run build
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.production.example config -q

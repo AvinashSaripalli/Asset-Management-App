@@ -13,6 +13,7 @@
     "db:push": "npm --prefix server run db:push",
     "db:generate": "npm --prefix server run db:generate",
     "db:seed": "npm --prefix server run db:seed",
+    "create-admin": "npm --prefix server run create-admin",
     "db:migrate": "npm --prefix server run migrate",
     "db:migrate:deploy": "npm --prefix server run migrate:deploy",
     "db:migrate:status": "npm --prefix server run migrate:status"

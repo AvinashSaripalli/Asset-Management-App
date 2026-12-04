@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 
 import { allowedOrigins } from './config/env.js';
+import { basePrisma } from './config/db.js';
 import { securityHeaders, requestId, requireTrustedProxy } from './middlewares/security.js';
 import { apiLimiter, authLimiter } from './middlewares/rateLimit.js';
 import { csrfProtect } from './middlewares/csrf.js';
@@ -38,6 +39,15 @@ app.use(cookieParser());
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime() });
+});
+
+app.get('/api/ready', async (_req, res) => {
+  try {
+    await basePrisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ready', timestamp: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ status: 'unavailable', timestamp: new Date().toISOString() });
+  }
 });
 
 app.use('/api', apiLimiter);
