@@ -11,8 +11,8 @@ export default function InventoryPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const canManage = can(user, PERMISSIONS.INVENTORY_MANAGE);
-  const canMove = can(user, PERMISSIONS.ASSET_MOVE);
-  const canAssign = can(user, PERMISSIONS.ASSET_ASSIGN);
+  const canMove = can(user, PERMISSIONS.ASSET_TRANSFER);
+  const canAssign = can(user, PERMISSIONS.ASSET_ISSUE);
   const [tab, setTab] = useState(0);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [room, setRoom] = useState({ name: '', code: '', locationId: '' });
@@ -21,12 +21,12 @@ export default function InventoryPage() {
   const [transfer, setTransfer] = useState({ assetId: '', toLocationId: '', notes: '' });
   const [loan, setLoan] = useState({ assetId: '', borrowerId: '', dueDate: '', notes: '' });
 
-  const stockroomsQ = useQuery({ queryKey: ['stockrooms'], queryFn: () => api.get('/inventory/stockrooms').then((r) => r.data.stockrooms) });
-  const itemsQ = useQuery({ queryKey: ['stock-items'], queryFn: () => api.get('/inventory/stock-items').then((r) => r.data.items) });
-  const transfersQ = useQuery({ queryKey: ['transfers'], queryFn: () => api.get('/inventory/transfers').then((r) => r.data.transfers) });
-  const loansQ = useQuery({ queryKey: ['loans'], queryFn: () => api.get('/inventory/loans').then((r) => r.data.loans) });
-  const locationsQ = useQuery({ queryKey: ['locations'], queryFn: () => api.get('/locations').then((r) => r.data.locations) });
-  const assetsQ = useQuery({ queryKey: ['assets-inventory'], queryFn: () => api.get('/assets?limit=200').then((r) => r.data.assets) });
+  const stockroomsQ = useQuery({ queryKey: ['stockrooms'], queryFn: () => api.get('/inventory/stockrooms').then((r) => r.data.stockrooms || []) });
+  const itemsQ = useQuery({ queryKey: ['stock-items'], queryFn: () => api.get('/inventory/stock-items').then((r) => r.data.items || []) });
+  const transfersQ = useQuery({ queryKey: ['transfers'], queryFn: () => api.get('/inventory/transfers').then((r) => r.data.transfers || []) });
+  const loansQ = useQuery({ queryKey: ['loans'], queryFn: () => api.get('/inventory/loans').then((r) => r.data.loans || []) });
+  const locationsQ = useQuery({ queryKey: ['locations'], queryFn: () => api.get('/locations').then((r) => r.data.locations || []) });
+  const assetsQ = useQuery({ queryKey: ['assets-inventory'], queryFn: () => api.get('/assets?limit=200').then((r) => r.data.items || r.data.assets || []) });
   const usersQ = useQuery({ queryKey: ['users-loans'], queryFn: () => api.get('/users?status=ACTIVE').then((r) => r.data.users || r.data || []) });
 
   const stockrooms = stockroomsQ.data || [];
@@ -80,7 +80,7 @@ export default function InventoryPage() {
               <Grid key={s.id} size={{ xs: 12, md: 4 }}>
                 <Card><CardContent>
                   <Typography fontWeight={700}>{s.name}</Typography>
-                  <Typography variant="body2" color="text.secondary">{s.code} â€¢ {s.location?.name || 'No location'}</Typography>
+                  <Typography variant="body2" color="text.secondary">{s.code} · {s.location?.name || 'No location'}</Typography>
                   <Chip size="small" label={`${s._count?.stockItems || 0} items`} sx={{ mt: 1 }} />
                 </CardContent></Card>
               </Grid>
