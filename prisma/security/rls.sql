@@ -25,6 +25,11 @@ ALTER TABLE "ApprovalPolicyStage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ApprovalRequest" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ApprovalStageInstance" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ApprovalDecision" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RecoveryClaim" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Vendor" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "VendorContract" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SoftwareLicense" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "LicenseAssignment" ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation_organization ON "Organization";
 CREATE POLICY tenant_isolation_organization ON "Organization"
@@ -160,5 +165,30 @@ CREATE POLICY tenant_isolation_approval_stage ON "ApprovalStageInstance"
 
 DROP POLICY IF EXISTS tenant_isolation_approval_decision ON "ApprovalDecision";
 CREATE POLICY tenant_isolation_approval_decision ON "ApprovalDecision"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_recovery_claim ON "RecoveryClaim";
+CREATE POLICY tenant_isolation_recovery_claim ON "RecoveryClaim"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_vendor ON "Vendor";
+CREATE POLICY tenant_isolation_vendor ON "Vendor"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_vendor_contract ON "VendorContract";
+CREATE POLICY tenant_isolation_vendor_contract ON "VendorContract"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_software_license ON "SoftwareLicense";
+CREATE POLICY tenant_isolation_software_license ON "SoftwareLicense"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_license_assignment ON "LicenseAssignment";
+CREATE POLICY tenant_isolation_license_assignment ON "LicenseAssignment"
   USING ("organizationId" = current_setting('app.current_organization_id', true))
   WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
