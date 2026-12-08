@@ -15,6 +15,8 @@ import AccountSecurityPage from './pages/AccountSecurityPage';
 import ApprovalsPage from './pages/ApprovalsPage';
 import WorkOrdersPage from './pages/WorkOrdersPage';
 import InventoryPage from './pages/InventoryPage';
+import ContractsLicensesPage from './pages/ContractsLicensesPage';
+import MyWorkspacePage from './pages/MyWorkspacePage';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -47,8 +49,13 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route
+          index
+          element={can(user, PERMISSIONS.DASHBOARD_READ) ? <DashboardPage /> : <Navigate to="/my-workspace" replace />}
+        />
+        <Route path="my-workspace" element={<MyWorkspacePage />} />
         <Route path="assets" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><AssetsPage /></RequirePermission>} />
+        <Route path="contracts-licenses" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><ContractsLicensesPage /></RequirePermission>} />
         <Route path="work-orders" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><WorkOrdersPage /></RequirePermission>} />
         <Route path="inventory" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><InventoryPage /></RequirePermission>} />
         <Route path="approvals" element={<RequirePermission permission={PERMISSIONS.APPROVAL_READ}><ApprovalsPage /></RequirePermission>} />

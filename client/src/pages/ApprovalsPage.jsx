@@ -29,6 +29,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useMoney } from '../hooks/useMoney';
 import { PERMISSIONS, can } from '../permissions';
+import ProcessChevron, { SlaChip } from '../components/common/ProcessChevron';
 
 const SUBJECT_LABELS = {
   RETURN: 'Return',
@@ -351,6 +352,7 @@ export default function ApprovalsPage() {
                       <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.75, flexWrap: 'wrap' }}>
                         <Chip size="small" label={SUBJECT_LABELS[request.subjectType]} variant="outlined" />
                         <Chip size="small" label={request.status} color={STATUS_COLORS[request.status]} />
+                        <SlaChip slaState={request.slaState} elapsedHours={request.elapsedHours} slaHours={request.slaHours} />
                         {request.currentStage && (
                           <Chip
                             size="small"
@@ -403,6 +405,7 @@ export default function ApprovalsPage() {
             </Typography>
             {activeRequest && <Chip size="small" label={activeRequest.status} color={STATUS_COLORS[activeRequest.status]} />}
             {activeRequest && <Chip size="small" label={SUBJECT_LABELS[activeRequest.subjectType]} variant="outlined" />}
+            {activeRequest && <SlaChip slaState={activeRequest.slaState} elapsedHours={activeRequest.elapsedHours} slaHours={activeRequest.slaHours} />}
           </Stack>
         </DialogTitle>
         <DialogContent dividers>
@@ -413,6 +416,8 @@ export default function ApprovalsPage() {
           ) : (
             <Stack spacing={2.25}>
               {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
+
+              <ProcessChevron request={activeRequest} />
 
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>

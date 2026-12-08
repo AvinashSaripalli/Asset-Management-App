@@ -19,6 +19,8 @@ import inventoryRoutes from './routes/inventoryRoutes.js';
 import qrRoutes from './routes/qrRoutes.js';
 import scanRoutes from './routes/scanRoutes.js';
 import submitRequestRoutes from './routes/submitRequestRoutes.js';
+import governanceRoutes from './routes/governanceRoutes.js';
+import selfServiceRoutes from './routes/selfServiceRoutes.js';
 import { errorHandler } from './middlewares/errorMiddleware.js';
 
 const app = express();
@@ -72,6 +74,8 @@ app.use('/api/inventory', inventoryRoutes);
 app.use('/api/qr', qrRoutes);
 app.use('/api/scan', scanRoutes);
 app.use('/api/submit-request', submitRequestRoutes);
+app.use('/api/governance', governanceRoutes);
+app.use('/api/self-service', selfServiceRoutes);
 app.use('/api', metaRoutes);
 
 app.use((req, res) => {

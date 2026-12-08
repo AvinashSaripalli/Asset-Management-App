@@ -42,11 +42,40 @@ enum AssetCondition {
 
 enum CustodyEventType {
   ISSUED
+  ACKNOWLEDGED
   RETURNED
   TRANSFERRED
   REPAIR_OUT
   REPAIR_IN
   DISPOSED
+}
+
+enum VendorSlaTier {
+  GOLD
+  SILVER
+  STANDARD
+}
+
+enum ContractType {
+  AMC
+  WARRANTY
+  LEASE
+  SAAS_AGREEMENT
+  SUPPORT
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  CANCELLED
+}
+
+enum LicenseType {
+  PER_USER
+  PER_DEVICE
+  SITE
+  SUBSCRIPTION
 }
 
 enum RepairPriority {
@@ -188,6 +217,10 @@ model Organization {
   approvalStages    ApprovalStageInstance[]
   approvalDecisions ApprovalDecision[]
   recoveryClaims    RecoveryClaim[]
+  vendors           Vendor[]
+  vendorContracts   VendorContract[]
+  softwareLicenses  SoftwareLicense[]
+  licenseAssignments LicenseAssignment[]
 }
 
 model Session {
@@ -258,6 +291,7 @@ model User {
   loansBorrowed           AssetLoan[]        @relation("AssetLoanBorrower")
   loansIssued             AssetLoan[]        @relation("AssetLoanIssuer")
   loansReturned           AssetLoan[]        @relation("AssetLoanReturner")
+  licenseAssignments      LicenseAssignment[]
 
   @@unique([organizationId, employeeId])
   @@index([organizationId])
@@ -489,6 +523,7 @@ model Asset {
   salvageValue   Decimal?       @db.Decimal(14, 2)
   disposalNotes  String?
   disposedAt     DateTime?
+  acknowledgedAt DateTime?
   archivedAt     DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -501,6 +536,7 @@ model Asset {
   recoveryClaims   RecoveryClaim[]
   transferOrders   TransferOrder[]
   loans            AssetLoan[]
+  licenseAssignments LicenseAssignment[]
 
   @@unique([organizationId, assetCode])
   @@unique([organizationId, tagNumber])
@@ -822,4 +858,93 @@ model ApprovalDecision {
 
   @@unique([stageId, actorId])
   @@index([organizationId, requestId])
+}
+
+model Vendor {
+  id             String         @id @default(uuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String?
+  contactName    String?
+  contactEmail   String?
+  contactPhone   String?
+  website        String?
+  slaTier        VendorSlaTier  @default(STANDARD)
+  isActive       Boolean        @default(true)
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  contracts      VendorContract[]
+  licenses       SoftwareLicense[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model VendorContract {
+  id             String         @id @default(uuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vendorId       String
+  vendor         Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  contractNumber String
+  title          String
+  contractType   ContractType   @default(AMC)
+  startDate      DateTime
+  endDate        DateTime
+  annualCost     Decimal        @default(0) @db.Decimal(14, 2)
+  autoRenew      Boolean        @default(false)
+  noticeDays     Int            @default(30)
+  status         ContractStatus @default(ACTIVE)
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  licenses       SoftwareLicense[]
+
+  @@unique([organizationId, contractNumber])
+  @@index([organizationId, endDate])
+}
+
+model SoftwareLicense {
+  id             String         @id @default(uuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vendorId       String?
+  vendor         Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  contractId     String?
+  contract       VendorContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  name           String
+  publisher      String?
+  licenseType    LicenseType    @default(PER_USER)
+  totalSeats     Int            @default(1)
+  costPerSeat    Decimal        @default(0) @db.Decimal(14, 2)
+  renewalDate    DateTime?
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  assignments    LicenseAssignment[]
+
+  @@index([organizationId])
+}
+
+model LicenseAssignment {
+  id             String          @id @default(uuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  licenseId      String
+  license        SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assetId        String?
+  asset          Asset?          @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  assignedAt     DateTime        @default(now())
+  revokedAt      DateTime?
+  notes          String?
+
+  @@index([organizationId, licenseId])
+  @@index([userId])
 }

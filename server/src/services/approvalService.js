@@ -64,16 +64,33 @@ function canInspectReturn(user, request) {
   );
 }
 
+const DEFAULT_STAGE_SLA_HOURS = 48;
+
+function computeSla(request, currentStage) {
+  if (!['PENDING', 'APPROVED'].includes(request.status)) {
+    return { slaHours: DEFAULT_STAGE_SLA_HOURS, elapsedHours: 0, slaRemainingHours: DEFAULT_STAGE_SLA_HOURS, slaState: 'COMPLETED' };
+  }
+  const anchor = currentStage?.startedAt || request.updatedAt || request.createdAt;
+  const elapsedHours = Math.max(0, Math.round(((Date.now() - new Date(anchor).getTime()) / 3600000) * 10) / 10);
+  const slaRemainingHours = Math.round((DEFAULT_STAGE_SLA_HOURS - elapsedHours) * 10) / 10;
+  let slaState = 'ON_TRACK';
+  if (elapsedHours >= DEFAULT_STAGE_SLA_HOURS) slaState = 'BREACHED';
+  else if (elapsedHours >= DEFAULT_STAGE_SLA_HOURS * 0.75) slaState = 'AT_RISK';
+  return { slaHours: DEFAULT_STAGE_SLA_HOURS, elapsedHours, slaRemainingHours, slaState };
+}
+
 function presentRequest(request, user) {
   const currentStage = request.stages.find((stage) => stage.sequence === request.currentSequence) || null;
   const eligibility =
     request.status === 'PENDING' && currentStage?.status === 'IN_REVIEW'
       ? evaluateDecisionEligibility(user, request, currentStage)
       : { ok: false, reason: null };
+  const sla = computeSla(request, currentStage);
 
   return {
     ...request,
     currentStage,
+    ...sla,
     canDecide: Boolean(eligibility.ok),
     decideBlockedReason: eligibility.reason,
     canReceiveProcurement: canFulfillProcurement(user, request),
