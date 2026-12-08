@@ -1,3 +1,5 @@
+import { PERMISSIONS } from '../src/domain/permissions.js';
+
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:5000/api';
 
 class Session {
@@ -157,7 +159,7 @@ async function main() {
 
   check(
     'admin receives full permission set',
-    (admin.user?.permissions?.length || 0) === 18,
+    (admin.user?.permissions?.length || 0) === Object.values(PERMISSIONS).length,
     `received ${admin.user?.permissions?.length}`
   );
   check(
