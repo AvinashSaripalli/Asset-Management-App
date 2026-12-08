@@ -21,12 +21,26 @@ export default function StatusChip({ status, size = 'small' }) {
   return (
     <Chip
       size={size}
-      label={cfg.label}
+      label={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              backgroundColor: cfg.color,
+              flexShrink: 0,
+            }}
+          />
+          {cfg.label}
+        </span>
+      }
       sx={{
         color: cfg.color,
         bgcolor: cfg.bg,
         border: `1px solid ${cfg.border}`,
         height: 24,
+        fontWeight: 600,
         '& .MuiChip-label': { px: 1.25 },
       }}
     />

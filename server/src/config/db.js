@@ -1,6 +1,13 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { env } from './env.js';
 import { getTenant } from './tenantContext.js';
+
+// Prisma serializes DECIMAL/NUMERIC as JSON strings by default. Money fields are
+// bounded to NUMERIC(14,2), which fits safely within IEEE-754 integer precision,
+// so keep the API contract numeric for clients.
+Prisma.Decimal.prototype.toJSON = function toJSON() {
+  return this.toNumber();
+};
 
 const connectionUrl = env.APP_DATABASE_URL || env.DATABASE_URL;
 
@@ -14,12 +21,20 @@ const TENANT_MODELS = new Set([
   'User',
   'Location',
   'Category',
+  'Department',
   'Asset',
   'CustodyEvent',
   'RepairTicket',
   'FloorAudit',
   'AuditLog',
+  'AuditChain',
   'Session',
+  'AssetSequence',
+  'ApprovalPolicy',
+  'ApprovalPolicyStage',
+  'ApprovalRequest',
+  'ApprovalStageInstance',
+  'ApprovalDecision',
 ]);
 
 function delegateName(model) {

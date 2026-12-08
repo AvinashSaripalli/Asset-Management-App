@@ -1,6 +1,7 @@
 import app from './app.js';
 import prisma from './config/db.js';
 import { env } from './config/env.js';
+import { disconnectRateLimitRedis } from './middlewares/rateLimit.js';
 
 const server = app.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT} [${env.NODE_ENV}]`);
@@ -16,6 +17,7 @@ async function shutdown(signal) {
   server.close(async () => {
     try {
       await prisma.$disconnect();
+      await disconnectRateLimitRedis();
       process.exit(0);
     } catch (error) {
       console.error('Error during shutdown:', error);

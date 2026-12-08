@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../config/db.js';
-import { env } from '../config/env.js';
+import { env, mfaTokenSecret } from '../config/env.js';
 import { runWithTenant } from '../config/tenantContext.js';
 import { permissionsForRole, hasAllPermissions } from '../domain/permissions.js';
 
@@ -27,7 +27,7 @@ export const signMfaToken = (user) =>
       msp: Boolean(user.isMspOperator),
       typ: 'mfa',
     },
-    env.JWT_SECRET,
+    mfaTokenSecret,
     { expiresIn: '5m' }
   );
 

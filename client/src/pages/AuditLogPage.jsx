@@ -13,8 +13,10 @@ import {
   TextField,
   Stack,
   InputAdornment,
+  Button,
+  Alert,
 } from '@mui/material';
-import { Search } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
 import api from '../services/api';
 
 const ENTITY_FILTERS = [
@@ -27,11 +29,28 @@ const ENTITY_FILTERS = [
 export default function AuditLogPage() {
   const [search, setSearch] = useState('');
   const [entityFilter, setEntityFilter] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verification, setVerification] = useState(null);
+  const [verifyError, setVerifyError] = useState('');
 
   const { data: logs = [], isLoading } = useQuery({
     queryKey: ['audit-logs'],
     queryFn: async () => (await api.get('/audit-logs')).data.logs,
   });
+
+  const verifyIntegrity = async () => {
+    setVerifying(true);
+    setVerification(null);
+    setVerifyError('');
+    try {
+      const { data } = await api.get('/audit-logs/verify');
+      setVerification(data);
+    } catch (error) {
+      setVerifyError(error?.response?.data?.message || 'Unable to verify audit trail integrity.');
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const filtered = logs.filter((log) => {
     if (entityFilter && log.entityType !== entityFilter) return false;
@@ -46,10 +65,29 @@ export default function AuditLogPage() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box>
-        <Typography variant="h4">Audit Trail</Typography>
-        <Typography variant="body2">Tamper-evident chronological record of custody, repairs, audits, and logins</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
+        <Box>
+          <Typography variant="h4">Audit Trail</Typography>
+          <Typography variant="body2">Tamper-evident chronological record of custody, repairs, audits, and logins</Typography>
+        </Box>
+        <Button
+          variant="outlined"
+          startIcon={<ShieldCheck size={16} />}
+          onClick={verifyIntegrity}
+          disabled={verifying}
+        >
+          {verifying ? 'Verifying...' : 'Verify Integrity'}
+        </Button>
       </Box>
+
+      {verification && (
+        <Alert severity={verification.valid ? 'success' : 'error'}>
+          {verification.valid
+            ? `Hash chain verified across ${verification.checked} chained event(s).`
+            : `Integrity check failed: ${verification.problems.length} problem(s) across ${verification.checked} event(s).`}
+        </Alert>
+      )}
+      {verifyError && <Alert severity="error">{verifyError}</Alert>}
 
       <Card sx={{ p: 2 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2 }}>

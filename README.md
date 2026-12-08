@@ -18,6 +18,7 @@ Prerequisites: Node 24+, PostgreSQL 17+, `psql` on PATH.
 cd server
 cp .env.example .env
 # set DATABASE_URL (owner) and APP_DATABASE_URL (runtime role), JWT_SECRET, MFA_ENCRYPTION_KEY
+# optional: MFA_JWT_SECRET (defaults to JWT_SECRET in development) and REDIS_URL (defaults to memory)
 
 # 2. Install and prepare the database
 npm install
@@ -61,7 +62,7 @@ cp .env.production.example .env.production
 docker compose --env-file .env.production up -d --build
 ```
 
-The API container applies `prisma migrate deploy` and re-provisions the `eam_app` role plus RLS policies on every start, then serves on port 5000. The web container serves the built client and proxies `/api` to the API. Publish `WEB_PORT` through your TLS proxy.
+The API container applies `prisma migrate deploy` and re-provisions the `eam_app` role plus RLS policies on every start, then serves on port 5000. Redis backs distributed rate limiting. The web container serves the built client (with a strict CSP) and proxies `/api` to the API. Publish `WEB_PORT` through your TLS proxy.
 
 Health endpoints:
 
@@ -84,10 +85,15 @@ Set `ADMIN_IS_MSP=true` to make this account an MSP operator. Re-running the com
 
 ### Secrets
 
-- `JWT_SECRET` and `MFA_ENCRYPTION_KEY` must be long random values (`openssl rand -hex 48`).
+- `JWT_SECRET`, `MFA_ENCRYPTION_KEY`, and `MFA_JWT_SECRET` must be long random values (`openssl rand -hex 48`) and must all differ. Production refuses to start otherwise.
+- `REDIS_URL` points at the Compose `redis` service; when unset, rate limiting falls back to per-process memory.
 - Passwords are embedded in database URLs, so use URL-safe characters (`A-Z a-z 0-9 - _`).
 - Rotate the runtime role password by changing `EAM_APP_DB_PASSWORD` and restarting the API.
 - Cookies are `Secure` when `NODE_ENV=production`; always expose the app over HTTPS.
+
+### Audit integrity
+
+Audit entries are hash-chained per organization and the application role cannot update or delete them. Administrators can run **Verify Integrity** on the Audit Trail page (or `GET /api/audit-logs/verify`) to detect gaps, broken links, or modified records.
 
 ### Backups and restore
 

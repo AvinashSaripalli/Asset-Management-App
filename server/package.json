@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nodemon src/server.js",
+    "dev": "node scripts/dev.mjs",
+    "dev:raw": "nodemon src/server.js",
     "start": "node src/server.js",
     "test": "node --test \"src/**/*.test.js\"",
     "test:e2e": "node scripts/e2e-permissions.mjs",
@@ -12,6 +13,7 @@
     "db:push": "prisma db push --schema=../prisma/schema.prisma",
     "db:generate": "prisma generate --schema=../prisma/schema.prisma",
     "db:seed": "node src/utils/seed.js",
+    "db:backfill-models": "node scripts/backfill-enterprise-models.mjs",
     "create-admin": "node scripts/create-admin.mjs",
     "migrate": "prisma migrate dev --schema=../prisma/schema.prisma",
     "migrate:deploy": "prisma migrate deploy --schema=../prisma/schema.prisma",
@@ -27,6 +29,8 @@
     "express-rate-limit": "^7.5.1",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
+    "rate-limit-redis": "^4.3.1",
+    "redis": "^4.7.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {

@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import prisma, { basePrisma } from '../config/db.js';
 import { runWithTenant } from '../config/tenantContext.js';
-import { env, isProduction } from '../config/env.js';
+import { env, isProduction, mfaTokenSecret } from '../config/env.js';
 import { signToken, signMfaToken } from '../middlewares/authMiddleware.js';
 import { permissionsForRole } from '../domain/permissions.js';
 import { issueCsrfToken, clearCsrfToken, CSRF_COOKIE } from '../middlewares/csrf.js';
@@ -234,7 +234,7 @@ export const verifyMfa = async (req, res, next) => {
       if (!token) {
         return res.status(401).json({ message: 'Verification session expired. Please sign in again.' });
       }
-      decoded = jwt.verify(token, env.JWT_SECRET);
+      decoded = jwt.verify(token, mfaTokenSecret);
     } catch {
       return res.status(401).json({ message: 'Verification session expired. Please sign in again.' });
     }

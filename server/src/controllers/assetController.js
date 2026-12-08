@@ -4,15 +4,18 @@ import { withTransaction } from '../config/tenant.js';
 import { recordAudit } from '../utils/auditLogger.js';
 import { computeBookValue } from '../utils/valuation.js';
 import { assertTransition, assertStatus } from '../domain/assetLifecycle.js';
+import { deriveAssetPrefix, formatAssetCode } from '../domain/assetCode.js';
 import { assertNotAssignedToActor } from '../domain/segregation.js';
+import { createApprovalRequest } from '../services/approvalService.js';
 
 const createAssetSchema = z.object({
-  name: z.string().min(2, 'Asset name is required'),
+  name: z.string().trim().min(2, 'Asset name is required').optional(),
   assetCode: z.string().trim().optional(),
   tagNumber: z.string().trim().optional().nullable(),
   serialNumber: z.string().trim().optional().nullable(),
   brand: z.string().trim().optional().nullable(),
   model: z.string().trim().optional().nullable(),
+  modelId: z.string().uuid().optional().nullable(),
   categoryId: z.string().uuid('Valid category is required'),
   locationId: z.string().uuid().optional().nullable(),
   condition: z.enum(['NEW', 'GOOD', 'FAIR', 'DAMAGED']).default('NEW'),
@@ -65,24 +68,67 @@ const disposeSchema = z.object({
   notes: z.string().trim().min(2, 'Disposal or write-off reason is required'),
 });
 
-async function generateNextAssetCode(tx, org) {
-  const prefix = org.slug
-    .split('-')
-    .map((s) => s[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 4) || 'AST';
+function conflictError(message) {
+  const error = new Error(message);
+  error.statusCode = 409;
+  return error;
+}
 
-  const count = await tx.asset.count({ where: { organizationId: org.id } });
-  let seq = count + 1;
+async function assertUniqueIdentifiers(tx, organizationId, { assetCode, tagNumber, serialNumber }, excludeId = null) {
+  const exclude = excludeId ? { id: { not: excludeId } } : {};
+
+  if (assetCode) {
+    const dup = await tx.asset.findFirst({
+      where: { organizationId, assetCode: { equals: assetCode, mode: 'insensitive' }, ...exclude },
+      select: { assetCode: true },
+    });
+    if (dup) throw conflictError(`Asset code "${assetCode}" already exists in this organization`);
+  }
+
+  if (tagNumber) {
+    const dup = await tx.asset.findFirst({
+      where: { organizationId, tagNumber: { equals: tagNumber, mode: 'insensitive' }, ...exclude },
+      select: { assetCode: true },
+    });
+    if (dup) throw conflictError(`Tag number "${tagNumber}" is already used by ${dup.assetCode}`);
+  }
+
+  if (serialNumber) {
+    const dup = await tx.asset.findFirst({
+      where: { organizationId, serialNumber: { equals: serialNumber, mode: 'insensitive' }, ...exclude },
+      select: { assetCode: true },
+    });
+    if (dup) throw conflictError(`Serial number "${serialNumber}" is already registered to ${dup.assetCode}`);
+  }
+}
+
+async function generateNextAssetCode(tx, org) {
+  const prefix = deriveAssetPrefix(org.slug);
+
+  const rows = await tx.$queryRaw`
+    INSERT INTO "AssetSequence" ("organizationId", "lastValue")
+    VALUES (${org.id}, 1)
+    ON CONFLICT ("organizationId")
+    DO UPDATE SET "lastValue" = "AssetSequence"."lastValue" + 1
+    RETURNING "lastValue"`;
+  let sequence = Number(rows[0].lastValue);
+
+  // The row lock is held until this transaction commits, so concurrent creates can
+  // never receive the same number. Skip legacy codes that already occupy a number.
   while (true) {
-    const candidate = `${prefix}-${String(seq).padStart(4, '0')}`;
+    const candidate = formatAssetCode(prefix, sequence);
     const existing = await tx.asset.findFirst({
       where: { organizationId: org.id, assetCode: candidate },
       select: { id: true },
     });
     if (!existing) return candidate;
-    seq += 1;
+
+    const bumped = await tx.$queryRaw`
+      UPDATE "AssetSequence"
+      SET "lastValue" = "lastValue" + 1
+      WHERE "organizationId" = ${org.id}
+      RETURNING "lastValue"`;
+    sequence = Number(bumped[0].lastValue);
   }
 }
 
@@ -124,6 +170,7 @@ export const listAssets = async (req, res, next) => {
           category: { select: { id: true, name: true, code: true } },
           location: { select: { id: true, name: true, code: true, building: true } },
           assignedTo: { select: { id: true, name: true, email: true, department: true, employeeId: true } },
+          enterpriseModel: { select: { id: true, name: true, modelNumber: true, manufacturer: true } },
         },
       }),
       prisma.asset.count({ where }),
@@ -161,6 +208,7 @@ export const getAsset = async (req, res, next) => {
       },
       include: {
         category: true,
+        enterpriseModel: true,
         location: true,
         assignedTo: {
           select: { id: true, name: true, email: true, department: true, designation: true, employeeId: true, phone: true },
@@ -213,17 +261,60 @@ export const createAsset = async (req, res, next) => {
 
     const created = await withTransaction(req.organizationId, async (tx) => {
       const org = await tx.organization.findUnique({ where: { id: orgId } });
-      const assetCode = data.assetCode?.trim() || (await generateNextAssetCode(tx, org));
+      const customCode = data.assetCode?.trim() || null;
+      const assetCode = customCode || (await generateNextAssetCode(tx, org));
+      const tagNumber = data.tagNumber?.trim() || assetCode;
+      const serialNumber = data.serialNumber?.trim() || null;
+
+      await assertUniqueIdentifiers(tx, orgId, { assetCode: customCode, tagNumber, serialNumber });
+
+      let modelRecord = null;
+      if (data.modelId) {
+        modelRecord = await tx.enterpriseModel.findFirst({
+          where: { id: data.modelId, organizationId: orgId },
+          include: { category: { select: { id: true, name: true } } },
+        });
+        if (!modelRecord) {
+          const err = new Error('Selected enterprise model not found in this organization');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (modelRecord.status !== 'ACTIVE') {
+          const err = new Error('Cannot create assets from a retired model');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (modelRecord.categoryId !== data.categoryId) {
+          const err = new Error('Selected model does not belong to the chosen category');
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
+      const name = data.name?.trim() || modelRecord?.name;
+      if (!name) {
+        const err = new Error('Asset name is required');
+        err.statusCode = 400;
+        throw err;
+      }
+      const brand = data.brand ?? modelRecord?.manufacturer ?? null;
+      const model = data.model ?? modelRecord?.modelNumber ?? null;
+      const warrantyEnd = data.warrantyEnd
+        ? new Date(data.warrantyEnd)
+        : modelRecord?.defaultWarrantyMonths != null && data.purchaseDate
+          ? new Date(new Date(data.purchaseDate).setMonth(new Date(data.purchaseDate).getMonth() + modelRecord.defaultWarrantyMonths))
+          : null;
 
       const asset = await tx.asset.create({
         data: {
           organizationId: orgId,
           assetCode,
-          tagNumber: data.tagNumber || assetCode,
-          serialNumber: data.serialNumber || null,
-          name: data.name,
-          brand: data.brand || null,
-          model: data.model || null,
+          tagNumber,
+          serialNumber,
+          name,
+          brand,
+          model,
+          modelId: modelRecord?.id || null,
           categoryId: data.categoryId,
           locationId: data.locationId || null,
           condition: data.condition,
@@ -232,15 +323,16 @@ export const createAsset = async (req, res, next) => {
           purchasePrice: data.purchasePrice,
           currentValue: data.purchasePrice,
           currency: org.currency || 'INR',
-          warrantyEnd: data.warrantyEnd ? new Date(data.warrantyEnd) : null,
+          warrantyEnd,
           vendor: data.vendor || null,
           invoiceNumber: data.invoiceNumber || null,
           notes: data.notes || null,
-          specs: data.specs || null,
+          specs: data.specs ?? modelRecord?.specifications ?? null,
         },
         include: {
           category: { select: { id: true, name: true } },
           location: { select: { id: true, name: true } },
+          enterpriseModel: { select: { id: true, name: true, modelNumber: true, manufacturer: true } },
         },
       });
 
@@ -252,7 +344,7 @@ export const createAsset = async (req, res, next) => {
           entityType: 'ASSET',
           entityId: asset.id,
           summary: `Registered asset ${asset.assetCode} (${asset.name})`,
-          changes: { assetCode: asset.assetCode, purchasePrice: asset.purchasePrice },
+          changes: { assetCode: asset.assetCode, purchasePrice: Number(asset.purchasePrice), modelId: asset.modelId },
           ipAddress: req.ip,
         },
         tx
@@ -282,10 +374,53 @@ export const updateAsset = async (req, res, next) => {
         throw err;
       }
 
+      const has = (key) => Object.prototype.hasOwnProperty.call(data, key);
+      const trimmedCode = has('assetCode') ? data.assetCode?.trim() || null : null;
+      const nextTag = has('tagNumber') ? data.tagNumber?.trim() || null : null;
+      const nextSerial = has('serialNumber') ? data.serialNumber?.trim() || null : null;
+
+      await assertUniqueIdentifiers(
+        tx,
+        orgId,
+        { assetCode: trimmedCode, tagNumber: nextTag, serialNumber: nextSerial },
+        existing.id
+      );
+
+      const targetModelId = has('modelId') ? data.modelId || null : existing.modelId;
+      const targetCategory = has('categoryId') ? data.categoryId : existing.categoryId;
+      let modelRecord = null;
+      if (targetModelId) {
+        modelRecord = await tx.enterpriseModel.findFirst({
+          where: { id: targetModelId, organizationId: orgId },
+          select: { id: true, categoryId: true, status: true, name: true, modelNumber: true, manufacturer: true, specifications: true },
+        });
+        if (!modelRecord) {
+          const err = new Error('Selected enterprise model not found in this organization');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (modelRecord.status !== 'ACTIVE' && has('modelId') && data.modelId) {
+          const err = new Error('Cannot link an asset to a retired model');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (modelRecord.categoryId !== targetCategory) {
+          const err = new Error('Selected model does not belong to the chosen category');
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
       const asset = await tx.asset.update({
         where: { id: existing.id },
         data: {
           ...data,
+          ...(trimmedCode ? { assetCode: trimmedCode } : {}),
+          ...(has('tagNumber') ? { tagNumber: nextTag } : {}),
+          ...(has('serialNumber') ? { serialNumber: nextSerial } : {}),
+          ...(has('modelId') ? { modelId: data.modelId || null } : {}),
+          ...(has('modelId') && modelRecord && !has('brand') ? { brand: modelRecord.manufacturer || existing.brand } : {}),
+          ...(has('modelId') && modelRecord && !has('model') ? { model: modelRecord.modelNumber || existing.model } : {}),
           purchaseDate: data.purchaseDate ? new Date(data.purchaseDate) : data.purchaseDate === null ? null : existing.purchaseDate,
           warrantyEnd: data.warrantyEnd ? new Date(data.warrantyEnd) : data.warrantyEnd === null ? null : existing.warrantyEnd,
         },
@@ -293,6 +428,7 @@ export const updateAsset = async (req, res, next) => {
           category: { select: { id: true, name: true } },
           location: { select: { id: true, name: true } },
           assignedTo: { select: { id: true, name: true, email: true } },
+          enterpriseModel: { select: { id: true, name: true, modelNumber: true, manufacturer: true } },
         },
       });
 
@@ -422,54 +558,30 @@ export const returnAsset = async (req, res, next) => {
 
       assertStatus(asset.status, 'ASSIGNED', 'return');
 
-      const previousHolder = asset.assignedTo;
-      const receiptNumber = `RET-${asset.assetCode}-${Date.now().toString().slice(-6)}`;
-
-      const updatedAsset = await tx.asset.update({
-        where: { id: asset.id },
-        data: {
-          status: 'AVAILABLE',
-          assignedToId: null,
-          condition,
-          ...(locationId ? { locationId } : {}),
-        },
-        include: {
-          category: { select: { id: true, name: true } },
-          location: { select: { id: true, name: true } },
-        },
-      });
-
-      const custodyEvent = await tx.custodyEvent.create({
-        data: {
-          organizationId: orgId,
+      const approvalRequest = await createApprovalRequest(tx, {
+        organizationId: orgId,
+        subjectType: 'RETURN',
+        subjectId: asset.id,
+        assetId: asset.id,
+        requestedById: req.user.id,
+        requestedForId: asset.assignedToId,
+        amount: 0,
+        currency: asset.currency,
+        summary: `Return ${asset.assetCode} from ${asset.assignedTo?.name || 'custodian'} to stock`,
+        payload: {
           assetId: asset.id,
-          userId: previousHolder?.id || null,
-          performedById: req.user.id,
-          eventType: 'RETURNED',
+          assetCode: asset.assetCode,
           condition,
-          receiptNumber,
-          notes: notes || `Returned to IT pool by ${previousHolder?.name || 'custodian'}`,
+          locationId: locationId || null,
+          notes: notes || null,
         },
+        context: { categoryId: asset.categoryId },
       });
 
-      await recordAudit(
-        {
-          organizationId: orgId,
-          actorId: req.user.id,
-          action: 'ASSET_RETURNED',
-          entityType: 'ASSET',
-          entityId: asset.id,
-          summary: `Returned ${asset.assetCode} from ${previousHolder?.name || 'employee'} to stock`,
-          changes: { fromStatus: 'ASSIGNED', toStatus: 'AVAILABLE', condition },
-          ipAddress: req.ip,
-        },
-        tx
-      );
-
-      return { asset: updatedAsset, custodyEvent };
+      return { asset, pendingApproval: true, approvalRequest };
     });
 
-    res.json(result);
+    res.status(202).json(result);
   } catch (err) {
     next(err);
   }
@@ -567,7 +679,7 @@ export const createRepair = async (req, res, next) => {
           issueDescription: data.issueDescription,
           priority: data.priority,
           estimatedCost: data.estimatedCost,
-          status: 'OPEN',
+          status: 'PENDING_APPROVAL',
         },
       });
 
@@ -576,16 +688,28 @@ export const createRepair = async (req, res, next) => {
         data: { status: 'UNDER_REPAIR' },
       });
 
-      await tx.custodyEvent.create({
-        data: {
-          organizationId: orgId,
+      const approvalRequest = await createApprovalRequest(tx, {
+        organizationId: orgId,
+        subjectType: 'REPAIR',
+        subjectId: ticket.id,
+        assetId: asset.id,
+        requestedById: req.user.id,
+        requestedForId: asset.assignedToId,
+        amount: data.estimatedCost,
+        currency: asset.currency,
+        summary: `Repair ${asset.assetCode}: ${data.issueDescription}`,
+        payload: {
           assetId: asset.id,
-          userId: asset.assignedToId,
-          performedById: req.user.id,
-          eventType: 'REPAIR_OUT',
-          condition: 'FAIR',
-          receiptNumber: `REP-${asset.assetCode}-${Date.now().toString().slice(-6)}`,
-          notes: `Sent for repair (${data.priority}): ${data.issueDescription}`,
+          ticketId: ticket.id,
+          vendor: data.vendor || null,
+          issueDescription: data.issueDescription,
+          priority: data.priority,
+          estimatedCost: data.estimatedCost,
+        },
+        context: {
+          priority: data.priority,
+          categoryId: asset.categoryId,
+          department: req.user.department,
         },
       });
 
@@ -593,20 +717,20 @@ export const createRepair = async (req, res, next) => {
         {
           organizationId: orgId,
           actorId: req.user.id,
-          action: 'REPAIR_OPENED',
+          action: 'REPAIR_REQUESTED',
           entityType: 'ASSET',
           entityId: asset.id,
-          summary: `Logged ${data.priority} repair for ${asset.assetCode}: ${data.issueDescription}`,
-          changes: { ticketId: ticket.id, estimatedCost: data.estimatedCost },
+          summary: `Requested ${data.priority} repair approval for ${asset.assetCode}: ${data.issueDescription}`,
+          changes: { ticketId: ticket.id, estimatedCost: data.estimatedCost, approvalRequestId: approvalRequest.id },
           ipAddress: req.ip,
         },
         tx
       );
 
-      return { asset: updated, ticket };
+      return { asset: updated, ticket, pendingApproval: true, approvalRequest };
     });
 
-    res.status(201).json(result);
+    res.status(202).json(result);
   } catch (err) {
     next(err);
   }
@@ -632,6 +756,16 @@ export const completeRepair = async (req, res, next) => {
         err.statusCode = 400;
         throw err;
       }
+      if (ticket.status === 'PENDING_APPROVAL') {
+        const err = new Error('Repair ticket is awaiting approval and cannot be completed yet');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (ticket.status === 'REJECTED') {
+        const err = new Error('Repair ticket was rejected during approval');
+        err.statusCode = 400;
+        throw err;
+      }
 
       assertStatus(ticket.asset.status, 'UNDER_REPAIR', 'close a repair for');
 
@@ -647,26 +781,20 @@ export const completeRepair = async (req, res, next) => {
 
       const nextStatus =
         data.outcome === 'UNREPAIRABLE'
-          ? 'DISPOSED'
+          ? 'UNDER_REPAIR'
           : ticket.asset.assignedToId
             ? 'ASSIGNED'
             : 'AVAILABLE';
 
-      assertTransition('UNDER_REPAIR', nextStatus, 'complete a repair for');
+      if (data.outcome !== 'UNREPAIRABLE') {
+        assertTransition('UNDER_REPAIR', nextStatus, 'complete a repair for');
+      }
 
       const updatedAsset = await tx.asset.update({
         where: { id: ticket.assetId },
         data: {
           status: nextStatus,
           condition: data.condition,
-          ...(data.outcome === 'UNREPAIRABLE'
-            ? {
-                assignedToId: null,
-                disposalMethod: 'SCRAP',
-                disposalNotes: data.resolutionNotes || 'Marked unrepairable after vendor diagnosis',
-                disposedAt: new Date(),
-              }
-            : {}),
         },
       });
 
@@ -676,12 +804,34 @@ export const completeRepair = async (req, res, next) => {
           assetId: ticket.assetId,
           userId: ticket.asset.assignedToId,
           performedById: req.user.id,
-          eventType: data.outcome === 'UNREPAIRABLE' ? 'DISPOSED' : 'REPAIR_IN',
+          eventType: 'REPAIR_IN',
           condition: data.condition,
           receiptNumber: `RCL-${ticket.asset.assetCode}-${Date.now().toString().slice(-6)}`,
           notes: data.resolutionNotes || `Repair closed as ${data.outcome} (Cost: ${data.actualCost})`,
         },
       });
+
+      let disposalApproval = null;
+      if (data.outcome === 'UNREPAIRABLE') {
+        disposalApproval = await createApprovalRequest(tx, {
+          organizationId: orgId,
+          subjectType: 'DISPOSAL',
+          subjectId: ticket.asset.id,
+          assetId: ticket.asset.id,
+          requestedById: req.user.id,
+          amount: 0,
+          currency: ticket.asset.currency,
+          summary: `Dispose unrepairable ${ticket.asset.assetCode}: ${data.resolutionNotes || ticket.issueDescription}`,
+          payload: {
+            assetId: ticket.asset.id,
+            assetCode: ticket.asset.assetCode,
+            method: 'E_WASTE',
+            salvageValue: 0,
+            notes: data.resolutionNotes || 'Marked unrepairable after vendor diagnosis',
+          },
+          context: { categoryId: ticket.asset.categoryId, department: req.user.department },
+        });
+      }
 
       await recordAudit(
         {
@@ -691,13 +841,18 @@ export const completeRepair = async (req, res, next) => {
           entityType: 'ASSET',
           entityId: ticket.assetId,
           summary: `Closed repair for ${ticket.asset.assetCode} (${data.outcome}) · Cost ${data.actualCost}`,
-          changes: { actualCost: data.actualCost, nextStatus },
+          changes: { actualCost: data.actualCost, nextStatus, disposalApprovalId: disposalApproval?.id || null },
           ipAddress: req.ip,
         },
         tx
       );
 
-      return { asset: updatedAsset, ticket: updatedTicket };
+      return {
+        asset: updatedAsset,
+        ticket: updatedTicket,
+        pendingDisposalApproval: Boolean(disposalApproval),
+        disposalApproval,
+      };
     });
 
     res.json(result);
@@ -730,49 +885,29 @@ export const disposeAsset = async (req, res, next) => {
       const nextStatus = data.method === 'LOST' ? 'LOST' : 'DISPOSED';
       assertTransition(asset.status, nextStatus, 'dispose of');
 
-      const updated = await tx.asset.update({
-        where: { id: asset.id },
-        data: {
-          status: nextStatus,
-          assignedToId: null,
-          disposalMethod: data.method,
-          salvageValue: data.salvageValue,
-          disposalNotes: data.notes,
-          disposedAt: new Date(),
-        },
-      });
-
-      await tx.custodyEvent.create({
-        data: {
-          organizationId: orgId,
+      const approvalRequest = await createApprovalRequest(tx, {
+        organizationId: orgId,
+        subjectType: 'DISPOSAL',
+        subjectId: asset.id,
+        assetId: asset.id,
+        requestedById: req.user.id,
+        amount: data.salvageValue,
+        currency: asset.currency,
+        summary: `Dispose ${asset.assetCode} (${data.method}): ${data.notes}`,
+        payload: {
           assetId: asset.id,
-          userId: asset.assignedToId,
-          performedById: req.user.id,
-          eventType: 'DISPOSED',
-          condition: asset.condition,
-          receiptNumber: `DSP-${asset.assetCode}-${Date.now().toString().slice(-6)}`,
-          notes: `${data.method}: ${data.notes} (Salvage: ${data.salvageValue})`,
+          assetCode: asset.assetCode,
+          method: data.method,
+          salvageValue: data.salvageValue,
+          notes: data.notes,
         },
+        context: { categoryId: asset.categoryId, department: req.user.department },
       });
 
-      await recordAudit(
-        {
-          organizationId: orgId,
-          actorId: req.user.id,
-          action: 'ASSET_DISPOSED',
-          entityType: 'ASSET',
-          entityId: asset.id,
-          summary: `Marked ${asset.assetCode} as ${nextStatus} (${data.method})`,
-          changes: { method: data.method, salvageValue: data.salvageValue },
-          ipAddress: req.ip,
-        },
-        tx
-      );
-
-      return { asset: updated };
+      return { asset, pendingApproval: true, approvalRequest };
     });
 
-    res.json(result);
+    res.status(202).json(result);
   } catch (err) {
     next(err);
   }

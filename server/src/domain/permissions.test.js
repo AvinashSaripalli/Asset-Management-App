@@ -42,6 +42,9 @@ test('role mappings preserve route intent', () => {
   assert.equal(hasPermission('IT', PERMISSIONS.PEOPLE_MANAGE), true);
   assert.equal(hasPermission('IT', PERMISSIONS.AUDIT_LOG_READ), true);
   assert.equal(hasPermission('FINANCE', PERMISSIONS.PEOPLE_READ), false);
+  assert.equal(hasPermission('IT', PERMISSIONS.MODEL_MANAGE), true);
+  assert.equal(hasPermission('MANAGER', PERMISSIONS.MODEL_MANAGE), true);
+  assert.equal(hasPermission('HR', PERMISSIONS.MODEL_MANAGE), false);
 });
 
 test('unknown or missing roles resolve to no permissions', () => {

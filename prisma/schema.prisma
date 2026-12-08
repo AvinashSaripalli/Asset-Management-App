@@ -57,10 +57,99 @@ enum RepairPriority {
 }
 
 enum RepairStatus {
+  PENDING_APPROVAL
   OPEN
   IN_PROGRESS
   COMPLETED
   UNREPAIRABLE
+  REJECTED
+}
+
+enum WorkOrderStatus {
+  OPEN
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOrderType {
+  CORRECTIVE
+  PREVENTIVE
+}
+
+enum WorkOrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUST
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum TransferOrderStatus {
+  DRAFT
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+
+enum ApprovalSubjectType {
+  RETURN
+  REPAIR
+  PROCUREMENT
+  DISPOSAL
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXECUTED
+}
+
+enum ApprovalStageStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  SKIPPED
+}
+
+enum ApprovalDecisionType {
+  APPROVE
+  REJECT
+}
+
+enum ApprovalStageMode {
+  ANY
+  ALL
+}
+
+enum RecoveryClaimType {
+  MISSING_ACCESSORY
+  DAMAGED_HARDWARE
+  MISSING_CORE_ASSET
+}
+
+enum RecoveryClaimStatus {
+  PENDING_SETTLEMENT
+  DEDUCTED_IN_FNF
+  PAID_REPLACED
+  WAIVED
 }
 
 model Organization {
@@ -76,12 +165,29 @@ model Organization {
   users         User[]
   locations     Location[]
   categories    Category[]
+  departments   Department[]
+  enterpriseModels EnterpriseModel[]
   assets        Asset[]
   custodyEvents CustodyEvent[]
   repairs       RepairTicket[]
+  maintenancePlans MaintenancePlan[]
+  workOrders    WorkOrder[]
+  stockrooms    Stockroom[]
+  stockItems    StockItem[]
+  stockMovements StockMovement[]
+  transferOrders TransferOrder[]
+  assetLoans    AssetLoan[]
   floorAudits   FloorAudit[]
   auditLogs     AuditLog[]
   sessions      Session[]
+  assetSequence AssetSequence?
+  auditChain    AuditChain?
+
+  approvalPolicies  ApprovalPolicy[]
+  approvalRequests  ApprovalRequest[]
+  approvalStages    ApprovalStageInstance[]
+  approvalDecisions ApprovalDecision[]
+  recoveryClaims    RecoveryClaim[]
 }
 
 model Session {
@@ -102,31 +208,31 @@ model Session {
 }
 
 model User {
-  id             String       @id @default(uuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employeeId     String?
-  name           String
-  email          String       @unique
-  password       String?
-  role           UserRole     @default(EMPLOYEE)
-  isOperator     Boolean      @default(false)
-  isMspOperator  Boolean      @default(false)
-  department     String?
-  designation    String?
-  phone          String?
-  status         UserStatus   @default(ACTIVE)
-  tokenVersion   Int          @default(0)
-  failedLoginAttempts Int      @default(0)
-  lockedUntil    DateTime?
-  lastLoginAt    DateTime?
-  mfaEnabled     Boolean      @default(false)
-  mfaSecret      String?
-  mfaPendingSecret String?
-  mfaRecoveryCodes String[]   @default([])
-  mfaEnabledAt   DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id                  String       @id @default(uuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId          String?
+  name                String
+  email               String       @unique
+  password            String?
+  role                UserRole     @default(EMPLOYEE)
+  isOperator          Boolean      @default(false)
+  isMspOperator       Boolean      @default(false)
+  department          String?
+  designation         String?
+  phone               String?
+  status              UserStatus   @default(ACTIVE)
+  tokenVersion        Int          @default(0)
+  failedLoginAttempts Int          @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  mfaEnabled          Boolean      @default(false)
+  mfaSecret           String?
+  mfaPendingSecret    String?
+  mfaRecoveryCodes    String[]     @default([])
+  mfaEnabledAt        DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
   assignedAssets  Asset[]        @relation("AssetAssignee")
   custodyHeld     CustodyEvent[] @relation("CustodyHolder")
@@ -135,6 +241,23 @@ model User {
   floorAudits     FloorAudit[]   @relation("FloorAuditor")
   auditLogs       AuditLog[]
   sessions        Session[]
+
+  approvalRequestsCreated ApprovalRequest[]  @relation("ApprovalRequester")
+  approvalRequestsFor     ApprovalRequest[]  @relation("ApprovalBeneficiary")
+  approvalDecisions       ApprovalDecision[]
+  approvalPoliciesCreated ApprovalPolicy[]   @relation("ApprovalPolicyCreator")
+  recoveryClaimsHeld      RecoveryClaim[]    @relation("RecoveryClaimHolder")
+  recoveryClaimsCreated   RecoveryClaim[]    @relation("RecoveryClaimCreator")
+  recoveryClaimsSettled   RecoveryClaim[]    @relation("RecoveryClaimSettler")
+  maintenancePlansCreated MaintenancePlan[]  @relation("MaintenancePlanCreator")
+  workOrdersAssigned      WorkOrder[]        @relation("WorkOrderAssignee")
+  workOrdersCreated       WorkOrder[]        @relation("WorkOrderCreator")
+  stockMovementsCreated   StockMovement[]    @relation("StockMovementCreator")
+  transferRequestsCreated TransferOrder[]    @relation("TransferRequester")
+  transferRequestsReceived TransferOrder[]   @relation("TransferReceiver")
+  loansBorrowed           AssetLoan[]        @relation("AssetLoanBorrower")
+  loansIssued             AssetLoan[]        @relation("AssetLoanIssuer")
+  loansReturned           AssetLoan[]        @relation("AssetLoanReturner")
 
   @@unique([organizationId, employeeId])
   @@index([organizationId])
@@ -154,9 +277,124 @@ model Location {
 
   assets      Asset[]
   floorAudits FloorAudit[]
+  stockrooms  Stockroom[]
+  transfersFrom TransferOrder[] @relation("TransferFromLocation")
+  transfersTo   TransferOrder[] @relation("TransferToLocation")
 
   @@unique([organizationId, code])
   @@index([organizationId])
+}
+
+model Stockroom {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  locationId     String?
+  location       Location?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  name           String
+  code           String
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  stockItems StockItem[]
+  outgoingTransfers TransferOrder[] @relation("TransferFromStockroom")
+  incomingTransfers TransferOrder[] @relation("TransferToStockroom")
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model StockItem {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stockroomId    String
+  stockroom      Stockroom    @relation(fields: [stockroomId], references: [id], onDelete: Cascade)
+  categoryId     String?
+  category       Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  modelId        String?
+  enterpriseModel EnterpriseModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  name           String
+  sku            String?
+  quantityOnHand Int          @default(0)
+  reorderPoint   Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  movements StockMovement[]
+
+  @@unique([organizationId, stockroomId, name])
+  @@index([organizationId, stockroomId])
+}
+
+model StockMovement {
+  id             String            @id @default(uuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stockItemId    String
+  stockItem      StockItem         @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  movementType   StockMovementType
+  quantity       Int
+  referenceType  String?
+  referenceId    String?
+  notes          String?
+  createdById    String?
+  createdBy      User?             @relation("StockMovementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId, stockItemId])
+}
+
+model TransferOrder {
+  id              String              @id @default(uuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId         String
+  asset           Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  fromLocationId  String?
+  fromLocation    Location?           @relation("TransferFromLocation", fields: [fromLocationId], references: [id], onDelete: SetNull)
+  toLocationId    String
+  toLocation      Location            @relation("TransferToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  fromStockroomId String?
+  fromStockroom   Stockroom?          @relation("TransferFromStockroom", fields: [fromStockroomId], references: [id], onDelete: SetNull)
+  toStockroomId   String?
+  toStockroom     Stockroom?          @relation("TransferToStockroom", fields: [toStockroomId], references: [id], onDelete: SetNull)
+  status          TransferOrderStatus @default(DRAFT)
+  requestedById   String
+  requestedBy     User                @relation("TransferRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  receivedById    String?
+  receivedBy      User?               @relation("TransferReceiver", fields: [receivedById], references: [id], onDelete: SetNull)
+  notes           String?
+  shippedAt       DateTime?
+  receivedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([organizationId, status])
+  @@index([organizationId, assetId])
+}
+
+model AssetLoan {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId        String
+  asset          Asset        @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  borrowerId     String
+  borrower       User         @relation("AssetLoanBorrower", fields: [borrowerId], references: [id], onDelete: Restrict)
+  issuedById     String
+  issuedBy       User         @relation("AssetLoanIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  returnedById   String?
+  returnedBy     User?        @relation("AssetLoanReturner", fields: [returnedById], references: [id], onDelete: SetNull)
+  status         LoanStatus   @default(ACTIVE)
+  dueDate        DateTime?
+  issuedAt       DateTime     @default(now())
+  returnedAt     DateTime?
+  notes          String?
+
+  @@index([organizationId, assetId])
+  @@index([organizationId, borrowerId])
 }
 
 model Category {
@@ -172,6 +410,47 @@ model Category {
   updatedAt          DateTime     @updatedAt
 
   assets Asset[]
+  models EnterpriseModel[]
+  stockItems StockItem[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model EnterpriseModel {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String
+  modelNumber        String
+  manufacturer       String?
+  categoryId         String
+  category           Category     @relation(fields: [categoryId], references: [id])
+  description        String?
+  specifications     Json?
+  defaultUsefulLifeYears Int?
+  defaultSalvagePercent  Float?
+  defaultWarrantyMonths  Int?
+  status             String       @default("ACTIVE")
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  assets Asset[]
+  stockItems StockItem[]
+
+  @@unique([organizationId, modelNumber])
+  @@index([organizationId, categoryId])
+}
+
+model Department {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String
+  headName       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -187,6 +466,8 @@ model Asset {
   name           String
   brand          String?
   model          String?
+  modelId        String?
+  enterpriseModel EnterpriseModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
   categoryId     String
   category       Category       @relation(fields: [categoryId], references: [id])
   locationId     String?
@@ -196,8 +477,8 @@ model Asset {
   status         AssetStatus    @default(AVAILABLE)
   condition      AssetCondition @default(GOOD)
   purchaseDate   DateTime?
-  purchasePrice  Float          @default(0)
-  currentValue   Float          @default(0)
+  purchasePrice  Decimal        @default(0) @db.Decimal(14, 2)
+  currentValue   Decimal        @default(0) @db.Decimal(14, 2)
   currency       String         @default("INR")
   warrantyEnd    DateTime?
   vendor         String?
@@ -205,19 +486,28 @@ model Asset {
   notes          String?
   specs          Json?
   disposalMethod String?
-  salvageValue   Float?
+  salvageValue   Decimal?       @db.Decimal(14, 2)
   disposalNotes  String?
   disposedAt     DateTime?
   archivedAt     DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  custodyEvents CustodyEvent[]
-  repairs       RepairTicket[]
+  custodyEvents    CustodyEvent[]
+  repairs          RepairTicket[]
+  maintenancePlans MaintenancePlan[]
+  workOrders       WorkOrder[]
+  approvalRequests ApprovalRequest[]
+  recoveryClaims   RecoveryClaim[]
+  transferOrders   TransferOrder[]
+  loans            AssetLoan[]
 
   @@unique([organizationId, assetCode])
+  @@unique([organizationId, tagNumber])
+  @@unique([organizationId, serialNumber])
   @@index([organizationId, status])
   @@index([assignedToId])
+  @@index([modelId])
 }
 
 model CustodyEvent {
@@ -252,12 +542,115 @@ model RepairTicket {
   issueDescription String
   priority         RepairPriority @default(MEDIUM)
   status           RepairStatus   @default(OPEN)
-  estimatedCost    Float          @default(0)
-  actualCost       Float          @default(0)
+  estimatedCost    Decimal        @default(0) @db.Decimal(14, 2)
+  actualCost       Decimal        @default(0) @db.Decimal(14, 2)
   resolutionNotes  String?
   openedAt         DateTime       @default(now())
   completedAt      DateTime?
 
+  workOrders WorkOrder[]
+
+  @@index([organizationId, assetId])
+}
+
+model MaintenancePlan {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId            String
+  asset              Asset        @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  frequencyDays      Int
+  nextDueAt          DateTime
+  lastGeneratedAt    DateTime?
+  priority           WorkOrderPriority @default(MEDIUM)
+  checklistTemplate  Json?
+  isActive           Boolean      @default(true)
+  createdById        String?
+  createdBy          User?        @relation("MaintenancePlanCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  workOrders WorkOrder[]
+
+  @@index([organizationId, assetId])
+  @@index([organizationId, isActive, nextDueAt])
+}
+
+model WorkOrder {
+  id              String            @id @default(uuid())
+  organizationId  String
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId         String
+  asset           Asset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  planId          String?
+  plan            MaintenancePlan?  @relation(fields: [planId], references: [id], onDelete: SetNull)
+  repairTicketId  String?
+  repairTicket    RepairTicket?     @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
+  title           String
+  description     String?
+  type            WorkOrderType     @default(CORRECTIVE)
+  priority        WorkOrderPriority @default(MEDIUM)
+  status          WorkOrderStatus   @default(OPEN)
+  assignedToId    String?
+  assignedTo      User?             @relation("WorkOrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdById     String
+  createdBy       User              @relation("WorkOrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  dueDate         DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  resolutionNotes String?
+  laborCost       Decimal           @default(0) @db.Decimal(14, 2)
+  partsCost       Decimal           @default(0) @db.Decimal(14, 2)
+  downtimeMinutes Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tasks WorkOrderTask[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, assetId])
+  @@index([assignedToId])
+}
+
+model WorkOrderTask {
+  id          String          @id @default(uuid())
+  workOrderId String
+  workOrder   WorkOrder       @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  sequence    Int             @default(1)
+  title       String
+  isCompleted Boolean         @default(false)
+  completedAt DateTime?
+  notes       String?
+
+  @@index([workOrderId])
+}
+
+model RecoveryClaim {
+  id                String              @id @default(uuid())
+  organizationId    String
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId           String
+  asset             Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?               @relation("RecoveryClaimHolder", fields: [userId], references: [id], onDelete: SetNull)
+  approvalRequestId String?
+  createdById       String
+  createdBy         User                @relation("RecoveryClaimCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  settledById       String?
+  settledBy         User?               @relation("RecoveryClaimSettler", fields: [settledById], references: [id], onDelete: SetNull)
+  claimType         RecoveryClaimType
+  missingItems      Json?
+  description       String
+  estimatedAmount   Decimal             @default(0) @db.Decimal(14, 2)
+  settledAmount     Decimal?            @db.Decimal(14, 2)
+  status            RecoveryClaimStatus @default(PENDING_SETTLEMENT)
+  settlementNotes   String?
+  createdAt         DateTime            @default(now())
+  settledAt         DateTime?
+
+  @@index([organizationId, userId, status])
   @@index([organizationId, assetId])
 }
 
@@ -287,14 +680,146 @@ model AuditLog {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actorId        String?
-  actor          User?        @relation(fields: [actorId], references: [id])
+  actor          User?        @relation(fields: [actorId], references: [id], onDelete: Restrict)
   action         String
   entityType     String
   entityId       String
   summary        String
   changes        Json?
   ipAddress      String?
+  seq            Int?
+  prevHash       String?
+  hash           String?
   createdAt      DateTime     @default(now())
 
+  @@unique([organizationId, seq])
   @@index([organizationId, createdAt])
+}
+
+model AuditChain {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lastSeq        Int          @default(0)
+  lastHash       String?
+}
+
+model AssetSequence {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lastValue      Int          @default(0)
+}
+
+model ApprovalPolicy {
+  id             String              @id @default(uuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  subjectType    ApprovalSubjectType
+  priority       Int                 @default(100)
+  isActive       Boolean             @default(true)
+  conditions     Json?
+  createdById    String?
+  createdBy      User?               @relation("ApprovalPolicyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  stages   ApprovalPolicyStage[]
+  requests ApprovalRequest[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, subjectType, isActive])
+}
+
+model ApprovalPolicyStage {
+  id                String            @id @default(uuid())
+  organizationId    String
+  policyId          String
+  policy            ApprovalPolicy    @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  sequence          Int
+  name              String
+  mode              ApprovalStageMode @default(ANY)
+  approverRoles     UserRole[]        @default([])
+  requiredApprovals Int               @default(1)
+  maxAmount         Decimal?          @db.Decimal(14, 2)
+  createdAt         DateTime          @default(now())
+
+  @@unique([policyId, sequence])
+  @@index([organizationId])
+}
+
+model ApprovalRequest {
+  id              String              @id @default(uuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectType     ApprovalSubjectType
+  subjectId       String
+  assetId         String?
+  asset           Asset?              @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  policyId        String?
+  policy          ApprovalPolicy?     @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  status          ApprovalStatus      @default(PENDING)
+  currentSequence Int                 @default(1)
+  requestedById   String
+  requestedBy     User                @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  requestedForId  String?
+  requestedFor    User?               @relation("ApprovalBeneficiary", fields: [requestedForId], references: [id], onDelete: SetNull)
+  amount          Decimal?            @db.Decimal(14, 2)
+  currency        String              @default("INR")
+  summary         String
+  payload         Json?
+  decisionComment String?
+  version         Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  completedAt     DateTime?
+
+  stages    ApprovalStageInstance[]
+  decisions ApprovalDecision[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, subjectType, subjectId])
+  @@index([organizationId, requestedForId])
+}
+
+model ApprovalStageInstance {
+  id                String              @id @default(uuid())
+  organizationId    String
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId         String
+  request           ApprovalRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sequence          Int
+  name              String
+  mode              ApprovalStageMode   @default(ANY)
+  approverRoles     UserRole[]          @default([])
+  requiredApprovals Int                 @default(1)
+  maxAmount         Decimal?            @db.Decimal(14, 2)
+  status            ApprovalStageStatus @default(PENDING)
+  approvalCount     Int                 @default(0)
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime            @default(now())
+
+  decisions ApprovalDecision[]
+
+  @@unique([requestId, sequence])
+  @@index([organizationId, status])
+}
+
+model ApprovalDecision {
+  id             String                @id @default(uuid())
+  organizationId String
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  stageId        String
+  stage          ApprovalStageInstance @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  actorId        String
+  actor          User                  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  decision       ApprovalDecisionType
+  comment        String?
+  createdAt      DateTime              @default(now())
+
+  @@unique([stageId, actorId])
+  @@index([organizationId, requestId])
 }

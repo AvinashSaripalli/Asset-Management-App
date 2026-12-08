@@ -2,6 +2,7 @@ import { z } from 'zod';
 import prisma from '../config/db.js';
 import { withTransaction } from '../config/tenant.js';
 import { recordAudit } from '../utils/auditLogger.js';
+import { computeAuditHash } from '../domain/auditChain.js';
 import { revokeAllSessionsTx } from '../utils/sessions.js';
 import { assertDifferentActor } from '../domain/segregation.js';
 
@@ -21,6 +22,25 @@ const createLocationSchema = z.object({
   city: z.string().optional().nullable(),
 });
 
+const createDepartmentSchema = z.object({
+  name: z.string().min(2),
+  code: z.string().min(2).max(12),
+  headName: z.string().optional().nullable(),
+});
+
+const createModelSchema = z.object({
+  name: z.string().min(2),
+  modelNumber: z.string().min(1).max(64),
+  manufacturer: z.string().trim().optional().nullable(),
+  categoryId: z.string().uuid('Valid category is required'),
+  description: z.string().trim().optional().nullable(),
+  specifications: z.record(z.any()).optional().nullable(),
+  defaultUsefulLifeYears: z.coerce.number().int().min(1).max(40).optional().nullable(),
+  defaultSalvagePercent: z.coerce.number().min(0).max(100).optional().nullable(),
+  defaultWarrantyMonths: z.coerce.number().int().min(0).max(240).optional().nullable(),
+  status: z.enum(['ACTIVE', 'RETIRED']).default('ACTIVE'),
+});
+
 const createCustodianSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
@@ -36,7 +56,7 @@ export const getDashboardSummary = async (req, res, next) => {
     const now = new Date();
     const in30Days = new Date(now.getTime() + 30 * 86400000);
 
-    const [assets, totalUsers, expiringWarranties, recentAudits] = await Promise.all([
+    const [assets, totalUsers, expiringWarranties, recentAudits, overdueWorkOrders, duePlans] = await Promise.all([
       prisma.asset.findMany({
         where: { organizationId: orgId, archivedAt: null },
         select: { status: true, purchasePrice: true, currentValue: true },
@@ -57,6 +77,18 @@ export const getDashboardSummary = async (req, res, next) => {
         take: 8,
         orderBy: { createdAt: 'desc' },
         include: { actor: { select: { id: true, name: true, role: true } } },
+      }),
+      prisma.workOrder.findMany({
+        where: { organizationId: orgId, dueDate: { lt: now }, status: { in: ['OPEN', 'IN_PROGRESS', 'ON_HOLD'] } },
+        take: 5,
+        orderBy: { dueDate: 'asc' },
+        select: { id: true, title: true, dueDate: true, status: true, priority: true, asset: { select: { assetCode: true, name: true } } },
+      }),
+      prisma.maintenancePlan.findMany({
+        where: { organizationId: orgId, isActive: true, nextDueAt: { lte: in30Days } },
+        take: 5,
+        orderBy: { nextDueAt: 'asc' },
+        select: { id: true, name: true, nextDueAt: true, frequencyDays: true, asset: { select: { assetCode: true, name: true } } },
       }),
     ]);
 
@@ -79,10 +111,14 @@ export const getDashboardSummary = async (req, res, next) => {
         totalUsers,
         totalPurchaseValue,
         totalBookValue,
+        overdueWorkOrders: overdueWorkOrders.length,
+        dueMaintenancePlans: duePlans.length,
       },
       statusCounts,
       expiringWarranties,
       recentAudits,
+      overdueWorkOrders,
+      dueMaintenancePlans: duePlans,
     });
   } catch (err) {
     next(err);
@@ -157,6 +193,115 @@ export const createLocation = async (req, res, next) => {
       },
     });
     res.status(201).json({ location });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const listDepartments = async (req, res, next) => {
+  try {
+    const departments = await prisma.department.findMany({
+      where: { organizationId: req.organizationId },
+      orderBy: { name: 'asc' },
+    });
+    res.json({ departments });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createDepartment = async (req, res, next) => {
+  try {
+    const data = createDepartmentSchema.parse(req.body);
+    const department = await prisma.department.create({
+      data: {
+        ...data,
+        code: data.code.toUpperCase(),
+        organizationId: req.organizationId,
+      },
+    });
+    res.status(201).json({ department });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const listModels = async (req, res, next) => {
+  try {
+    const models = await prisma.enterpriseModel.findMany({
+      where: { organizationId: req.organizationId },
+      orderBy: [{ manufacturer: 'asc' }, { name: 'asc' }],
+      include: {
+        category: { select: { id: true, name: true, code: true } },
+        _count: { select: { assets: true } },
+      },
+    });
+    res.json({ models });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createModel = async (req, res, next) => {
+  try {
+    const data = createModelSchema.parse(req.body);
+    const model = await prisma.enterpriseModel.create({
+      data: {
+        ...data,
+        modelNumber: data.modelNumber.trim(),
+        manufacturer: data.manufacturer?.trim() || null,
+        organizationId: req.organizationId,
+      },
+      include: { category: { select: { id: true, name: true, code: true } } },
+    });
+
+    await recordAudit({
+      organizationId: req.organizationId,
+      actorId: req.user.id,
+      action: 'MODEL_CREATED',
+      entityType: 'ENTERPRISE_MODEL',
+      entityId: model.id,
+      summary: `Created enterprise model ${[model.manufacturer, model.name, model.modelNumber].filter(Boolean).join(' ')}`,
+      changes: { categoryId: model.categoryId, status: model.status },
+      ipAddress: req.ip,
+    });
+
+    res.status(201).json({ model });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateModel = async (req, res, next) => {
+  try {
+    const data = createModelSchema.partial().parse(req.body);
+    const existing = await prisma.enterpriseModel.findFirst({
+      where: { id: req.params.id, organizationId: req.organizationId },
+    });
+    if (!existing) return res.status(404).json({ message: 'Model not found' });
+
+    const model = await prisma.enterpriseModel.update({
+      where: { id: existing.id },
+      data: {
+        ...data,
+        ...(data.modelNumber !== undefined ? { modelNumber: data.modelNumber.trim() } : {}),
+        ...(data.manufacturer !== undefined ? { manufacturer: data.manufacturer?.trim() || null } : {}),
+      },
+      include: { category: { select: { id: true, name: true, code: true } } },
+    });
+
+    await recordAudit({
+      organizationId: req.organizationId,
+      actorId: req.user.id,
+      action: 'MODEL_UPDATED',
+      entityType: 'ENTERPRISE_MODEL',
+      entityId: model.id,
+      summary: `Updated enterprise model ${[model.manufacturer, model.name, model.modelNumber].filter(Boolean).join(' ')}`,
+      changes: data,
+      ipAddress: req.ip,
+    });
+
+    res.json({ model });
   } catch (err) {
     next(err);
   }
@@ -267,6 +412,13 @@ export const getUserCustody = async (req, res, next) => {
             performedBy: { select: { name: true } },
           },
         },
+        recoveryClaimsHeld: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            asset: { select: { id: true, assetCode: true, name: true } },
+            settledBy: { select: { name: true, role: true } },
+          },
+        },
       },
     });
 
@@ -298,6 +450,7 @@ export const processExitClearance = async (req, res, next) => {
         include: {
           organization: { select: { name: true } },
           assignedAssets: { where: { archivedAt: null } },
+          recoveryClaimsHeld: { where: { status: 'PENDING_SETTLEMENT' } },
         },
       });
 
@@ -308,6 +461,18 @@ export const processExitClearance = async (req, res, next) => {
       }
 
       assertDifferentActor(req.user.id, person.id, 'complete exit clearance for');
+
+      if (person.recoveryClaimsHeld.length > 0) {
+        const totalPending = person.recoveryClaimsHeld.reduce(
+          (sum, c) => sum + Number(c.estimatedAmount || 0),
+          0
+        );
+        const err = new Error(
+          `Exit clearance blocked: ${person.name} has ${person.recoveryClaimsHeld.length} unsettled recovery claim(s) totaling ₹${totalPending.toLocaleString('en-IN')}. Settle or waive all claims in HR/Finance before completing exit.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
 
       if (person.assignedAssets.length > 0 && !reclaimAll) {
         const err = new Error(
@@ -393,6 +558,81 @@ export const processExitClearance = async (req, res, next) => {
   }
 };
 
+export const verifyAuditLogs = async (req, res, next) => {
+  try {
+    const [logs, chain] = await Promise.all([
+      prisma.auditLog.findMany({
+        where: { organizationId: req.organizationId, hash: { not: null } },
+        orderBy: { seq: 'asc' },
+        select: {
+          id: true,
+          organizationId: true,
+          actorId: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          summary: true,
+          changes: true,
+          ipAddress: true,
+          seq: true,
+          prevHash: true,
+          hash: true,
+          createdAt: true,
+        },
+      }),
+      prisma.auditChain.findUnique({
+        where: { organizationId: req.organizationId },
+        select: { lastSeq: true, lastHash: true },
+      }),
+    ]);
+
+    const problems = [];
+    let prevHash = null;
+    let prevSeq = null;
+
+    for (const log of logs) {
+      if (prevSeq !== null && log.seq !== prevSeq + 1) {
+        problems.push({ id: log.id, seq: log.seq, reason: 'Sequence discontinuity' });
+      }
+      if ((log.prevHash || null) !== prevHash) {
+        problems.push({ id: log.id, seq: log.seq, reason: 'Broken previous-hash link' });
+      }
+      if (computeAuditHash(log) !== log.hash) {
+        problems.push({ id: log.id, seq: log.seq, reason: 'Hash mismatch' });
+      }
+      prevHash = log.hash;
+      prevSeq = log.seq;
+    }
+
+    const chainSeq = chain?.lastSeq ?? 0;
+    const chainHash = chain?.lastHash ?? null;
+    if (chainSeq !== (prevSeq ?? 0)) {
+      problems.push({
+        id: null,
+        seq: chainSeq,
+        reason: 'Chain tail sequence does not match the audit log tail',
+      });
+    }
+    if (chainHash !== prevHash) {
+      problems.push({
+        id: null,
+        seq: chainSeq,
+        reason: 'Chain tail hash does not match the audit log tail',
+      });
+    }
+
+    res.json({
+      valid: problems.length === 0,
+      checked: logs.length,
+      head: prevHash,
+      chainSeq,
+      problems: problems.slice(0, 50),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const listAuditLogs = async (req, res, next) => {
   try {
     const logs = await prisma.auditLog.findMany({
@@ -402,6 +642,28 @@ export const listAuditLogs = async (req, res, next) => {
       include: { actor: { select: { id: true, name: true, role: true } } },
     });
     res.json({ logs });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const listRepairs = async (req, res, next) => {
+  try {
+    const { status = '', assetId = '' } = req.query;
+    const tickets = await prisma.repairTicket.findMany({
+      where: {
+        organizationId: req.organizationId,
+        ...(status ? { status } : {}),
+        ...(assetId ? { assetId } : {}),
+      },
+      orderBy: { openedAt: 'desc' },
+      take: 200,
+      include: {
+        asset: { select: { id: true, assetCode: true, name: true } },
+        reportedBy: { select: { id: true, name: true } },
+      },
+    });
+    res.json({ tickets });
   } catch (err) {
     next(err);
   }

@@ -12,6 +12,9 @@ import ReportsPage from './pages/ReportsPage';
 import AuditLogPage from './pages/AuditLogPage';
 import SettingsPage from './pages/SettingsPage';
 import AccountSecurityPage from './pages/AccountSecurityPage';
+import ApprovalsPage from './pages/ApprovalsPage';
+import WorkOrdersPage from './pages/WorkOrdersPage';
+import InventoryPage from './pages/InventoryPage';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -46,6 +49,9 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="assets" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><AssetsPage /></RequirePermission>} />
+        <Route path="work-orders" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><WorkOrdersPage /></RequirePermission>} />
+        <Route path="inventory" element={<RequirePermission permission={PERMISSIONS.ASSET_READ}><InventoryPage /></RequirePermission>} />
+        <Route path="approvals" element={<RequirePermission permission={PERMISSIONS.APPROVAL_READ}><ApprovalsPage /></RequirePermission>} />
         <Route path="people" element={<RequirePermission permission={PERMISSIONS.PEOPLE_READ}><PeoplePage /></RequirePermission>} />
         <Route path="audits" element={<RequirePermission permission={PERMISSIONS.FLOOR_AUDIT_RUN}><FloorAuditPage /></RequirePermission>} />
         <Route path="reports" element={<RequirePermission permission={PERMISSIONS.REPORT_READ}><ReportsPage /></RequirePermission>} />

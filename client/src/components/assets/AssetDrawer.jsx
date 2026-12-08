@@ -15,6 +15,10 @@ import {
   Chip,
   Paper,
   Skeleton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material';
 import {
   X,
@@ -33,9 +37,7 @@ import StatusChip from '../common/StatusChip';
 import SignaturePad from '../common/SignaturePad';
 import StickerStudioDialog from './StickerStudioDialog';
 import AssetFormDialog from './AssetFormDialog';
-
-const formatINR = (val) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
+import { useMoney } from '../../hooks/useMoney';
 
 function printDeliveryReceipt(asset, custodyEvent) {
   const win = window.open('', '_blank', 'width=720,height=800');
@@ -64,14 +66,18 @@ function printDeliveryReceipt(asset, custodyEvent) {
         <div>${custodyEvent.signatureData ? `<img src="${custodyEvent.signatureData}" style="height:60px"/>` : '<div style="height:40px"></div>'}<div class="muted">Recipient Signature</div></div>
       </div>
     </div>
-    <script>window.onload=()=>{window.print()}</script></body></html>
+    </body></html>
   `);
   win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 300);
 }
 
 export default function AssetDrawer({ assetId, onClose, onNotify }) {
   const queryClient = useQueryClient();
+  const { format } = useMoney();
   const [mode, setMode] = useState('view');
+  const [disposalConfirmOpen, setDisposalConfirmOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [qrUrl, setQrUrl] = useState('');
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -149,7 +155,11 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
     onSuccess: (res) => {
       refresh();
       setMode('view');
-      onNotify?.(`Returned ${res.data.asset.assetCode} to stock`);
+      onNotify?.(
+        res.data.pendingApproval
+          ? `Return approval requested for ${res.data.asset.assetCode}`
+          : `Returned ${res.data.asset.assetCode} to stock`
+      );
     },
     onError: handleErr,
   });
@@ -166,11 +176,15 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
 
   const repairMutation = useMutation({
     mutationFn: (p) => api.post(`/assets/${assetId}/repairs`, p),
-    onSuccess: () => {
+    onSuccess: (res) => {
       refresh();
       setMode('view');
       setRepairForm({ vendor: '', issueDescription: '', priority: 'MEDIUM', estimatedCost: 0 });
-      onNotify?.(`Repair ticket logged for ${asset.assetCode}`);
+      onNotify?.(
+        res.data.pendingApproval
+          ? `Repair approval requested for ${asset.assetCode}`
+          : `Repair ticket logged for ${asset.assetCode}`
+      );
     },
     onError: handleErr,
   });
@@ -342,13 +356,28 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                     color="error"
                     fullWidth
                     startIcon={<Trash2 size={14} />}
-                    onClick={() => {
-                      setErrorMsg('');
-                      setMode('dispose');
-                    }}
+                    onClick={() => setDisposalConfirmOpen(true)}
                   >
                     Retire / Lost
                   </Button>
+                  {disposalConfirmOpen && (
+                    <Dialog
+                      open={disposalConfirmOpen}
+                      onClose={() => setDisposalConfirmOpen(false)}
+                      fullWidth
+                      maxWidth="sm"
+                    >
+                      <DialogTitle>Confirm Disposal</DialogTitle>
+                      <DialogContent>
+                        <p>Mark asset as RETIRED / LOST?</p>
+                        <p>This will change the status and remove it from active circulation.</p>
+                      </DialogContent>
+                      <DialogActions>
+                        <Button onClick={() => { setMode('dispose'); setDisposalConfirmOpen(false); }}>Yes</Button>
+                        <Button onClick={() => setDisposalConfirmOpen(false)}>No</Button>
+                      </DialogActions>
+                    </Dialog>
+                  )}
                 </Stack>
               </Stack>
             )}
@@ -380,14 +409,14 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                     <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
                       Cancel
                     </Button>
-                    <Button
-                      variant="contained"
-                      fullWidth
-                      disabled={!safeUserValue || issueMutation.isPending}
-                      onClick={() => issueMutation.mutate({ userId: safeUserValue, condition, notes, signatureData })}
-                    >
-                      {issueMutation.isPending ? 'Issuing...' : signatureData ? 'Issue & Print Receipt' : 'Confirm Issue'}
-                    </Button>
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    disabled={issueMutation.isPending || !safeUserValue}
+                    onClick={() => issueMutation.mutate({ userId: safeUserValue, condition, notes, signatureData })}
+                  >
+                    {issueMutation.isPending ? 'Issuing...' : signatureData ? 'Issue & Print Receipt' : 'Confirm Issue'}
+                  </Button>
                   </Stack>
                 </Stack>
               </Paper>
@@ -422,7 +451,7 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                     <Button
                       variant="contained"
                       fullWidth
-                      disabled={returnMutation.isPending}
+                      disabled={returnMutation.isPending || !condition}
                       onClick={() => returnMutation.mutate({ condition, locationId: safeLocValue || null, notes })}
                     >
                       Confirm Return
@@ -453,7 +482,7 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                     <Button
                       variant="contained"
                       fullWidth
-                      disabled={!safeLocValue || transferMutation.isPending}
+                      disabled={transferMutation.isPending || !safeLocValue}
                       onClick={() => transferMutation.mutate({ locationId: safeLocValue, notes })}
                     >
                       Confirm Move
@@ -511,7 +540,7 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                     <Button
                       variant="contained"
                       fullWidth
-                      disabled={!repairForm.issueDescription || repairMutation.isPending}
+                      disabled={repairMutation.isPending || !repairForm.issueDescription}
                       onClick={() => repairMutation.mutate(repairForm)}
                     >
                       Open Repair Ticket
@@ -640,15 +669,15 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
               <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
                 <Typography variant="caption" color="text.secondary">Purchase Cost</Typography>
-                <Typography variant="subtitle2">{formatINR(asset.purchasePrice)}</Typography>
+                <Typography variant="subtitle2">{format(asset.purchasePrice)}</Typography>
               </Paper>
               <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
                 <Typography variant="caption" color="text.secondary">Book Value ({asset.category?.depreciationMethod})</Typography>
-                <Typography variant="subtitle2">{formatINR(asset.computedBookValue)}</Typography>
+                <Typography variant="subtitle2">{format(asset.computedBookValue)}</Typography>
               </Paper>
               <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
                 <Typography variant="caption" color="text.secondary">Total TCO</Typography>
-                <Typography variant="subtitle2">{formatINR(asset.tco)}</Typography>
+                <Typography variant="subtitle2">{format(asset.tco)}</Typography>
               </Paper>
             </Box>
 
@@ -665,6 +694,7 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
               <Box sx={{ display: 'grid', gap: 0.4, flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap><strong>Holder:</strong> {asset.assignedTo ? asset.assignedTo.name : 'In Stock Pool'}</Typography>
                 <Typography variant="body2" noWrap><strong>Category:</strong> {asset.category?.name || '—'}</Typography>
+                <Typography variant="body2" noWrap><strong>Model:</strong> {[asset.enterpriseModel?.manufacturer, asset.enterpriseModel?.name || asset.model, asset.enterpriseModel?.modelNumber].filter(Boolean).join(' ') || '—'}</Typography>
                 <Typography variant="body2" noWrap><strong>Location:</strong> {asset.location?.name || '—'}</Typography>
                 <Typography variant="body2" noWrap><strong>Serial:</strong> {asset.serialNumber || '—'}</Typography>
                 <Typography variant="body2" noWrap><strong>Vendor:</strong> {asset.vendor || '—'}</Typography>
@@ -676,14 +706,14 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                 <Divider />
                 <Box>
                   <Typography variant="subtitle2" sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Wrench size={14} /> Repair History ({asset.repairs.length} · Spend {formatINR(asset.totalRepairSpend)})
+                    <Wrench size={14} /> Repair History ({asset.repairs.length} · Spend {format(asset.totalRepairSpend)})
                   </Typography>
                   <Stack spacing={1}>
                     {asset.repairs.map((r) => (
                       <Box key={r.id} sx={{ p: 1.25, borderRadius: 2, border: '1px solid #E2E8F0', bgcolor: '#FFFFFF' }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                           <Typography variant="caption" sx={{ fontWeight: 700 }}>{r.status} · {r.priority}</Typography>
-                          <Typography variant="caption" color="text.secondary">{formatINR(r.actualCost || r.estimatedCost)}</Typography>
+                          <Typography variant="caption" color="text.secondary">{format(r.actualCost || r.estimatedCost)}</Typography>
                         </Box>
                         <Typography variant="caption" color="text.secondary">{r.issueDescription}</Typography>
                       </Box>

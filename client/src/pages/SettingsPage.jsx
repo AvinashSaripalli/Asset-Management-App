@@ -7,7 +7,6 @@ import {
   CardContent,
   Grid2 as Grid,
   TextField,
-  MenuItem,
   Button,
   List,
   ListItem,
@@ -16,13 +15,22 @@ import {
   Stack,
   Alert,
   Snackbar,
+  MenuItem,
 } from '@mui/material';
 import api from '../services/api';
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
-  const [catForm, setCatForm] = useState({ name: '', code: '', depreciationMethod: 'SLM', usefulLifeYears: 3 });
+  const [catForm, setCatForm] = useState({ name: '', code: '' });
   const [locForm, setLocForm] = useState({ name: '', code: '', city: '' });
+  const [depForm, setDepForm] = useState({ name: '', code: '', headName: '' });
+  const [modelForm, setModelForm] = useState({
+    name: '',
+    modelNumber: '',
+    manufacturer: '',
+    categoryId: '',
+    defaultWarrantyMonths: '',
+  });
   const [errMsg, setErrMsg] = useState('');
   const [toastMsg, setToastMsg] = useState('');
 
@@ -36,11 +44,21 @@ export default function SettingsPage() {
     queryFn: async () => (await api.get('/locations')).data.locations,
   });
 
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: async () => (await api.get('/departments')).data.departments,
+  });
+
+  const { data: models = [] } = useQuery({
+    queryKey: ['models'],
+    queryFn: async () => (await api.get('/models')).data.models,
+  });
+
   const addCategory = useMutation({
     mutationFn: (payload) => api.post('/categories', payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
-      setCatForm({ name: '', code: '', depreciationMethod: 'SLM', usefulLifeYears: 3 });
+      setCatForm({ name: '', code: '' });
       setErrMsg('');
       setToastMsg('Category added');
     },
@@ -58,11 +76,43 @@ export default function SettingsPage() {
     onError: (err) => setErrMsg(err.response?.data?.message || 'Failed to create location'),
   });
 
+  const addDepartment = useMutation({
+    mutationFn: (payload) => api.post('/departments', payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departments'] });
+      setDepForm({ name: '', code: '', headName: '' });
+      setErrMsg('');
+      setToastMsg('Department added');
+    },
+    onError: (err) => setErrMsg(err.response?.data?.message || 'Failed to create department'),
+  });
+
+  const addModel = useMutation({
+    mutationFn: (payload) => api.post('/models', payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['models'] });
+      setModelForm({ name: '', modelNumber: '', manufacturer: '', categoryId: '', defaultWarrantyMonths: '' });
+      setErrMsg('');
+      setToastMsg('Model added');
+    },
+    onError: (err) => setErrMsg(err.response?.data?.message || 'Failed to create model'),
+  });
+
+  const toggleModel = useMutation({
+    mutationFn: ({ id, status }) => api.put(`/models/${id}`, { status }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['models'] });
+      setErrMsg('');
+      setToastMsg(vars.status === 'RETIRED' ? 'Model retired' : 'Model activated');
+    },
+    onError: (err) => setErrMsg(err.response?.data?.message || 'Failed to update model'),
+  });
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
       <Box>
         <Typography variant="h4">System Settings</Typography>
-        <Typography variant="body2">Master classifications, depreciation policies, and physical site locations</Typography>
+        <Typography variant="body2">Master classifications and physical site locations</Typography>
       </Box>
 
       {errMsg && (
@@ -76,7 +126,7 @@ export default function SettingsPage() {
           <Card>
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="h6" sx={{ mb: 2 }}>
-                Asset Categories
+                Categories
               </Typography>
               <Stack spacing={1.5} sx={{ mb: 2.5 }}>
                 <Stack direction="row" spacing={1}>
@@ -94,23 +144,6 @@ export default function SettingsPage() {
                   />
                 </Stack>
                 <Stack direction="row" spacing={1}>
-                  <TextField
-                    select
-                    label="Method"
-                    value={catForm.depreciationMethod}
-                    onChange={(e) => setCatForm({ ...catForm, depreciationMethod: e.target.value })}
-                    fullWidth
-                  >
-                    <MenuItem value="SLM">SLM (Straight-Line)</MenuItem>
-                    <MenuItem value="WDV">WDV (Written-Down)</MenuItem>
-                  </TextField>
-                  <TextField
-                    type="number"
-                    label="Life (Yrs)"
-                    value={catForm.usefulLifeYears}
-                    onChange={(e) => setCatForm({ ...catForm, usefulLifeYears: e.target.value })}
-                    sx={{ width: 120 }}
-                  />
                   <Button
                     variant="contained"
                     disabled={!catForm.name || catForm.code.length < 2 || addCategory.isPending}
@@ -126,7 +159,6 @@ export default function SettingsPage() {
                   <ListItem key={c.id} disableGutters divider>
                     <ListItemText
                       primary={`${c.name} (${c.code})`}
-                      secondary={`${c.depreciationMethod} · ${c.usefulLifeYears} yrs · Salvage ${c.salvagePercent}%`}
                       primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
                     />
                     <Chip size="small" label={`${c._count?.assets || 0} assets`} variant="outlined" />
@@ -184,6 +216,150 @@ export default function SettingsPage() {
                       primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
                     />
                     <Chip size="small" label={`${l._count?.assets || 0} assets`} variant="outlined" />
+                  </ListItem>
+                ))}
+              </List>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Card>
+            <CardContent sx={{ p: 2.5 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>
+                Enterprise Models
+              </Typography>
+              <Stack spacing={1.5} sx={{ mb: 2.5 }}>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    placeholder="Model name (e.g. Latitude 5440)"
+                    value={modelForm.name}
+                    onChange={(e) => setModelForm({ ...modelForm, name: e.target.value })}
+                    fullWidth
+                  />
+                  <TextField
+                    placeholder="Model #"
+                    value={modelForm.modelNumber}
+                    onChange={(e) => setModelForm({ ...modelForm, modelNumber: e.target.value })}
+                    sx={{ width: 140 }}
+                  />
+                </Stack>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    placeholder="Manufacturer"
+                    value={modelForm.manufacturer}
+                    onChange={(e) => setModelForm({ ...modelForm, manufacturer: e.target.value })}
+                    fullWidth
+                  />
+                  <TextField
+                    select
+                    label="Category"
+                    value={modelForm.categoryId}
+                    onChange={(e) => setModelForm({ ...modelForm, categoryId: e.target.value })}
+                    sx={{ minWidth: 170 }}
+                  >
+                    {categories.map((c) => (
+                      <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+                    ))}
+                  </TextField>
+                </Stack>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    placeholder="Warranty months"
+                    type="number"
+                    value={modelForm.defaultWarrantyMonths}
+                    onChange={(e) => setModelForm({ ...modelForm, defaultWarrantyMonths: e.target.value })}
+                    fullWidth
+                  />
+                  <Button
+                    variant="contained"
+                    disabled={!modelForm.name || !modelForm.modelNumber || !modelForm.categoryId || addModel.isPending}
+                    onClick={() =>
+                      addModel.mutate({
+                        ...modelForm,
+                        defaultWarrantyMonths: modelForm.defaultWarrantyMonths === '' ? null : Number(modelForm.defaultWarrantyMonths),
+                      })
+                    }
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    Add
+                  </Button>
+                </Stack>
+              </Stack>
+              <List disablePadding>
+                {models.map((m) => (
+                  <ListItem key={m.id} disableGutters divider
+                    secondaryAction={
+                      <Button
+                        size="small"
+                        onClick={() => toggleModel.mutate({ id: m.id, status: m.status === 'RETIRED' ? 'ACTIVE' : 'RETIRED' })}
+                      >
+                        {m.status === 'RETIRED' ? 'Activate' : 'Retire'}
+                      </Button>
+                    }
+                  >
+                    <ListItemText
+                      primary={`${m.manufacturer ? `${m.manufacturer} ` : ''}${m.name} (${m.modelNumber})`}
+                      secondary={m.category?.name || '—'}
+                      primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
+                    />
+                    <Stack direction="row" spacing={1} sx={{ mr: 1 }}>
+                      {m.status === 'RETIRED' && <Chip size="small" color="warning" label="Retired" />}
+                      <Chip size="small" label={`${m._count?.assets || 0} assets`} variant="outlined" />
+                    </Stack>
+                  </ListItem>
+                ))}
+              </List>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Card>
+            <CardContent sx={{ p: 2.5 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>
+                Departments
+              </Typography>
+              <Stack spacing={1.5} sx={{ mb: 2.5 }}>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    placeholder="Department Name (e.g. Finance)"
+                    value={depForm.name}
+                    onChange={(e) => setDepForm({ ...depForm, name: e.target.value })}
+                    fullWidth
+                  />
+                  <TextField
+                    placeholder="Code"
+                    value={depForm.code}
+                    onChange={(e) => setDepForm({ ...depForm, code: e.target.value })}
+                    sx={{ width: 110 }}
+                  />
+                </Stack>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    placeholder="Head of department (optional)"
+                    value={depForm.headName}
+                    onChange={(e) => setDepForm({ ...depForm, headName: e.target.value })}
+                    fullWidth
+                  />
+                  <Button
+                    variant="contained"
+                    disabled={!depForm.name || depForm.code.length < 2 || addDepartment.isPending}
+                    onClick={() => addDepartment.mutate(depForm)}
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    Add
+                  </Button>
+                </Stack>
+              </Stack>
+              <List disablePadding>
+                {departments.map((d) => (
+                  <ListItem key={d.id} disableGutters divider>
+                    <ListItemText
+                      primary={`${d.name} (${d.code})`}
+                      secondary={d.headName || '—'}
+                      primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
+                    />
                   </ListItem>
                 ))}
               </List>

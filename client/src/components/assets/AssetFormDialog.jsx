@@ -19,6 +19,7 @@ import api from '../../services/api';
 const schema = z.object({
   name: z.string().min(2, 'Name is required'),
   categoryId: z.string().min(1, 'Category is required'),
+  modelId: z.string().optional(),
   locationId: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
@@ -48,16 +49,25 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
     enabled: open,
   });
 
+  const { data: models = [] } = useQuery({
+    queryKey: ['models'],
+    queryFn: async () => (await api.get('/models')).data.models,
+    enabled: open,
+  });
+
   const {
     control,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: '',
       categoryId: '',
+      modelId: '',
       locationId: '',
       brand: '',
       model: '',
@@ -72,12 +82,18 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
     },
   });
 
+  const selectedModelId = watch('modelId');
+  const selectedCategoryId = watch('categoryId');
+  const filteredModels = (selectedCategoryId ? models.filter((m) => m.categoryId === selectedCategoryId) : models)
+    .filter((m) => m.status !== 'RETIRED' || m.id === asset?.modelId);
+
   useEffect(() => {
     if (!open) return;
     if (asset) {
       reset({
         name: asset.name || '',
         categoryId: asset.categoryId || '',
+        modelId: asset.modelId || '',
         locationId: asset.locationId || '',
         brand: asset.brand || '',
         model: asset.model || '',
@@ -94,6 +110,7 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
       reset({
         name: '',
         categoryId: '',
+        modelId: '',
         locationId: '',
         brand: '',
         model: '',
@@ -109,10 +126,23 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
     }
   }, [open, asset, reset]);
 
+  useEffect(() => {
+    if (!selectedModelId) return;
+    const m = models.find((x) => x.id === selectedModelId);
+    if (!m) return;
+    setValue('categoryId', m.categoryId || selectedCategoryId, { shouldValidate: true });
+    if (!asset) {
+      if (m.name) setValue('name', m.name, { shouldDirty: true });
+      if (m.manufacturer) setValue('brand', m.manufacturer, { shouldDirty: true });
+      if (m.modelNumber) setValue('model', m.modelNumber, { shouldDirty: true });
+    }
+  }, [selectedModelId, models, setValue, asset, selectedCategoryId]);
+
   const mutation = useMutation({
     mutationFn: (values) => {
       const payload = {
         ...values,
+        modelId: values.modelId || null,
         locationId: values.locationId || null,
         purchaseDate: values.purchaseDate || null,
         warrantyEnd: values.warrantyEnd || null,
@@ -173,6 +203,22 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
                     {categories.map((c) => (
                       <MenuItem key={c.id} value={c.id}>
                         {c.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Controller
+                name="modelId"
+                control={control}
+                render={({ field }) => (
+                  <TextField {...field} select label="Enterprise Model (optional)" helperText="Pick a model to auto-fill details" fullWidth>
+                    <MenuItem value="">No model / manual</MenuItem>
+                    {filteredModels.map((m) => (
+                      <MenuItem key={m.id} value={m.id}>
+                        {[m.manufacturer, m.name, m.modelNumber].filter(Boolean).join(' ')}
                       </MenuItem>
                     ))}
                   </TextField>

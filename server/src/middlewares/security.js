@@ -2,8 +2,19 @@ import crypto from 'crypto';
 import helmet from 'helmet';
 import { env, isProduction } from '../config/env.js';
 
+// The API only returns JSON. A deny-by-default CSP ensures a response can never be
+// coerced into loading scripts/styles if it is ever rendered directly by a browser.
 export const securityHeaders = helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'none'"],
+      frameAncestors: ["'none'"],
+      objectSrc: ["'none'"],
+    },
+  },
   crossOriginResourcePolicy: { policy: 'same-site' },
   referrerPolicy: { policy: 'no-referrer' },
   hsts: isProduction ? { maxAge: 15552000, includeSubDomains: true, preload: true } : false,

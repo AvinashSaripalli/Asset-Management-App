@@ -8,11 +8,18 @@ import {
   createCategory,
   listLocations,
   createLocation,
+  listDepartments,
+  createDepartment,
+  listModels,
+  createModel,
+  updateModel,
   listUsers,
   createCustodian,
   getUserCustody,
   processExitClearance,
   listAuditLogs,
+  verifyAuditLogs,
+  listRepairs,
 } from '../controllers/metaController.js';
 
 const router = express.Router();
@@ -25,6 +32,12 @@ router.get('/categories', requirePermission(PERMISSIONS.ASSET_READ), listCategor
 router.post('/categories', requirePermission(PERMISSIONS.CATEGORY_MANAGE), createCategory);
 router.get('/locations', requirePermission(PERMISSIONS.ASSET_READ), listLocations);
 router.post('/locations', requirePermission(PERMISSIONS.LOCATION_MANAGE), createLocation);
+router.get('/departments', requirePermission(PERMISSIONS.ASSET_READ), listDepartments);
+router.post('/departments', requirePermission(PERMISSIONS.SETTINGS_MANAGE), createDepartment);
+router.get('/models', requirePermission(PERMISSIONS.ASSET_READ), listModels);
+router.post('/models', requirePermission(PERMISSIONS.MODEL_MANAGE), createModel);
+router.put('/models/:id', requirePermission(PERMISSIONS.MODEL_MANAGE), updateModel);
+router.get('/repairs', requirePermission(PERMISSIONS.ASSET_READ), listRepairs);
 router.get('/users', requirePermission(PERMISSIONS.PEOPLE_READ), listUsers);
 router.post('/users/custodians', requirePermission(PERMISSIONS.PEOPLE_MANAGE), createCustodian);
 router.get('/users/:id/custody', requirePermission(PERMISSIONS.PEOPLE_READ), getUserCustody);
@@ -33,6 +46,7 @@ router.post(
   requirePermission(PERMISSIONS.PEOPLE_MANAGE),
   processExitClearance
 );
+router.get('/audit-logs/verify', requirePermission(PERMISSIONS.AUDIT_LOG_READ), verifyAuditLogs);
 router.get('/audit-logs', requirePermission(PERMISSIONS.AUDIT_LOG_READ), listAuditLogs);
 
 export default router;

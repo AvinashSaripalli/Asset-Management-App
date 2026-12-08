@@ -20,6 +20,7 @@ import api from '../services/api';
 import StatusChip from '../components/common/StatusChip';
 import AssetDrawer from '../components/assets/AssetDrawer';
 import AssetFormDialog from '../components/assets/AssetFormDialog';
+import SubmitRequestForm from '../components/assets/SubmitRequestForm';
 import StickerStudioDialog from '../components/assets/StickerStudioDialog';
 
 const STATUS_FILTERS = [
@@ -27,6 +28,7 @@ const STATUS_FILTERS = [
   { value: 'AVAILABLE', label: 'Available' },
   { value: 'ASSIGNED', label: 'Issued' },
   { value: 'UNDER_REPAIR', label: 'Under Repair' },
+  { value: 'LOST', label: 'Missing' },
   { value: 'DISPOSED', label: 'Disposed' },
 ];
 
@@ -36,6 +38,7 @@ export default function AssetsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [inspectId, setInspectId] = useState(searchParams.get('inspect') || null);
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
+  const [formOpen, setFormOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [batchStickerOpen, setBatchStickerOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
@@ -87,7 +90,7 @@ export default function AssetsPage() {
       headerName: 'Code',
       width: 96,
       renderCell: (params) => (
-        <Typography variant="body2" sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: 'primary.main' }}>
+        <Typography variant="body2" sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>
           {params.value}
         </Typography>
       ),
@@ -165,6 +168,14 @@ export default function AssetsPage() {
           </Button>
           <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
             Register Asset
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v6h6v-6H19v-2zM9 3V1h2v6H9V3zm5 14H11v-2h6v2zm2-8h-2V5h2v6zm2-8h-2V5h2v6z"/></svg>}
+            onClick={() => setFormOpen(true)}
+          >
+            Submit Request
           </Button>
         </Stack>
       </Box>
@@ -255,6 +266,7 @@ export default function AssetsPage() {
 
       <AssetDrawer assetId={inspectId} onClose={closeDrawer} onNotify={setToastMsg} />
       <AssetFormDialog open={createOpen} onClose={closeCreate} onSaved={setToastMsg} />
+      <SubmitRequestForm open={formOpen} onClose={() => setFormOpen(false)} onNotify={setToastMsg} />
       <StickerStudioDialog open={batchStickerOpen} assets={selectedAssets} onClose={() => setBatchStickerOpen(false)} />
 
       <Snackbar open={Boolean(toastMsg)} autoHideDuration={3500} onClose={() => setToastMsg('')}>

@@ -15,8 +15,12 @@ import {
   MenuItem,
   Alert,
   Skeleton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material';
-import { X, ShieldCheck, Printer, CornerDownLeft, Clock, ExternalLink } from 'lucide-react';
+import { X, ShieldCheck, Printer, CornerDownLeft, Clock, ExternalLink, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
 
 function printNoDuesCertificate(cert) {
@@ -40,19 +44,27 @@ function printNoDuesCertificate(cert) {
     </tbody></table>
     <p style="font-size:13px;color:#475569"><strong>Remarks:</strong> ${cert.remarks}</p>
     <p style="margin-top:40px;font-size:13px"><strong>Approved By:</strong> ${cert.clearedBy}</p>
-    <script>window.onload=()=>{window.print()}</script></body></html>
+    </body></html>
   `);
   win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 300);
 }
 
 export default function PersonDrawer({ personId, onClose, onNotify }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [exitMode, setExitMode] = useState(false);
-  const [condition, setCondition] = useState('GOOD');
-  const [remarks, setRemarks] = useState('');
-  const [certificate, setCertificate] = useState(null);
-  const [errorMsg, setErrorMsg] = useState('');
+const [exitMode, setExitMode] = useState(false);
+const [condition, setCondition] = useState('GOOD');
+const [remarks, setRemarks] = useState('');
+const [certificate, setCertificate] = useState(null);
+const [errorMsg, setErrorMsg] = useState('');
+const [exitClearanceConfirmOpen, setExitClearanceConfirmOpen] = useState(false);
+const [returnConfirmOpen, setReturnConfirmOpen] = useState(false);
+const [settlingClaimId, setSettlingClaimId] = useState(null);
+const [settleResolution, setSettleResolution] = useState('DEDUCTED_IN_FNF');
+const [settleAmount, setSettleAmount] = useState('');
+const [settleNotes, setSettleNotes] = useState('');
 
   const { data: person, isLoading } = useQuery({
     queryKey: ['person-custody', personId],
@@ -94,6 +106,22 @@ export default function PersonDrawer({ personId, onClose, onNotify }) {
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Exit clearance failed'),
   });
+
+  const settleClaimMutation = useMutation({
+    mutationFn: ({ claimId, payload }) => api.post(`/approvals/recovery-claims/${claimId}/settle`, payload),
+    onSuccess: () => {
+      refresh();
+      queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      setSettlingClaimId(null);
+      setSettleAmount('');
+      setSettleNotes('');
+      setErrorMsg('');
+      onNotify?.('Recovery claim settled');
+    },
+    onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to settle recovery claim'),
+  });
+
+  const pendingClaims = (person?.recoveryClaimsHeld || []).filter((c) => c.status === 'PENDING_SETTLEMENT');
 
   return (
     <Drawer anchor="right" open={Boolean(personId)} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 460 } } }}>
@@ -164,6 +192,11 @@ export default function PersonDrawer({ personId, onClose, onNotify }) {
                   ? `${person.assignedAssets.length} active asset(s) will be reclaimed back to Available stock upon clearance.`
                   : 'Zero active hardware held. Ready to issue No-Dues Clearance.'}
               </Typography>
+              {pendingClaims.length > 0 && (
+                <Alert severity="error" sx={{ mb: 1.5 }}>
+                  Exit clearance is blocked: {pendingClaims.length} unsettled recovery claim(s) must be settled or waived first.
+                </Alert>
+              )}
               <Stack spacing={1.5}>
                 {person.assignedAssets.length > 0 && (
                   <TextField select label="Returned Condition" value={condition} onChange={(e) => setCondition(e.target.value)} fullWidth>
@@ -183,11 +216,29 @@ export default function PersonDrawer({ personId, onClose, onNotify }) {
                     variant="contained"
                     color="error"
                     fullWidth
-                    disabled={exitMutation.isPending}
-                    onClick={() => exitMutation.mutate({ reclaimAll: true, condition, remarks })}
+                    disabled={exitMutation.isPending || !condition || pendingClaims.length > 0}
+                    onClick={() => setExitClearanceConfirmOpen(true)}
                   >
                     {exitMutation.isPending ? 'Clearing...' : 'Reclaim & Clear Exit'}
                   </Button>
+                  {exitClearanceConfirmOpen && (
+                    <Dialog
+                      open={exitClearanceConfirmOpen}
+                      onClose={() => setExitClearanceConfirmOpen(false)}
+                      fullWidth
+                      maxWidth="sm"
+                    >
+                      <DialogTitle>Confirm Exit Clearance</DialogTitle>
+                      <DialogContent>
+                        <p>Process HR exit clearance for this employee?</p>
+                        <p>This will reclaim all assigned assets and issue a No-Dues certificate.</p>
+                      </DialogContent>
+                      <DialogActions>
+                        <Button onClick={() => { setExitClearanceConfirmOpen(false); exitMutation.mutate({ reclaimAll: true, condition, remarks }); }}>Yes</Button>
+                        <Button onClick={() => setExitClearanceConfirmOpen(false)}>No</Button>
+                      </DialogActions>
+                    </Dialog>
+                  )}
                 </Stack>
               </Stack>
             </Paper>
@@ -224,21 +275,164 @@ export default function PersonDrawer({ personId, onClose, onNotify }) {
                       >
                         <ExternalLink size={14} />
                       </IconButton>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<CornerDownLeft size={13} />}
-                        disabled={returnSingle.isPending}
-                        onClick={() => returnSingle.mutate(a.id)}
-                      >
-                        Return
-                      </Button>
+                         <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<CornerDownLeft size={13} />}
+                          disabled={returnSingle.isPending || !condition}
+                          onClick={() => setReturnConfirmOpen(true)}
+                        >
+                          Return
+                        </Button>
+                        {returnConfirmOpen && (
+                          <Dialog
+                            open={returnConfirmOpen}
+                            onClose={() => setReturnConfirmOpen(false)}
+                            fullWidth
+                            maxWidth="sm"
+                          >
+                            <DialogTitle>Confirm Return</DialogTitle>
+                            <DialogContent>
+                              <p>Return this asset to IT stock?</p>
+                            </DialogContent>
+                            <DialogActions>
+                              <Button onClick={() => { setReturnConfirmOpen(false); returnSingle.mutate(a.id); }}>Yes</Button>
+                              <Button onClick={() => setReturnConfirmOpen(false)}>No</Button>
+                            </DialogActions>
+                          </Dialog>
+                        )}
                     </Stack>
                   </Paper>
                 ))}
               </Stack>
             )}
           </Box>
+
+          {(person.recoveryClaimsHeld || []).length > 0 && (
+            <>
+              <Divider />
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <AlertTriangle size={14} color="#D97706" /> Recovery & Shortage Claims ({person.recoveryClaimsHeld.length})
+                </Typography>
+                <Stack spacing={1}>
+                  {person.recoveryClaimsHeld.map((claim) => {
+                    const isPending = claim.status === 'PENDING_SETTLEMENT';
+                    const isSettling = settlingClaimId === claim.id;
+                    return (
+                      <Paper key={claim.id} sx={{ p: 1.5, borderColor: isPending ? '#FCD34D' : '#E2E8F0', bgcolor: isPending ? '#FFFBEB' : '#FAFAFA' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                          <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                            {claim.claimType.replaceAll('_', ' ')} · {claim.asset?.assetCode}
+                          </Typography>
+                          <Chip
+                            size="small"
+                            label={claim.status.replaceAll('_', ' ')}
+                            color={isPending ? 'warning' : claim.status === 'WAIVED' ? 'default' : 'success'}
+                            variant="outlined"
+                          />
+                        </Box>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                          {claim.asset?.name} · Estimated ₹{Number(claim.estimatedAmount || 0).toLocaleString('en-IN')}
+                        </Typography>
+                        {claim.missingItems?.length > 0 && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                            Missing: {claim.missingItems.join(', ')}
+                          </Typography>
+                        )}
+                        {claim.notes && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                            {claim.notes}
+                          </Typography>
+                        )}
+                        {!isPending && (
+                          <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, color: 'success.dark' }}>
+                            <CheckCircle2 size={12} /> Settled ₹{Number(claim.settledAmount || 0).toLocaleString('en-IN')}
+                            {claim.settledBy ? ` by ${claim.settledBy.name}` : ''}
+                            {claim.settlementNotes ? ` · ${claim.settlementNotes}` : ''}
+                          </Typography>
+                        )}
+                        {isPending && !isSettling && (
+                          <Box sx={{ mt: 1 }}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="warning"
+                              onClick={() => {
+                                setSettlingClaimId(claim.id);
+                                setSettleResolution('DEDUCTED_IN_FNF');
+                                setSettleAmount(String(claim.estimatedAmount ?? 0));
+                                setSettleNotes('');
+                              }}
+                            >
+                              Settle Claim
+                            </Button>
+                          </Box>
+                        )}
+                        {isPending && isSettling && (
+                          <Stack spacing={1} sx={{ mt: 1.25 }}>
+                            <TextField
+                              select
+                              size="small"
+                              label="Resolution"
+                              value={settleResolution}
+                              onChange={(e) => setSettleResolution(e.target.value)}
+                              fullWidth
+                            >
+                              <MenuItem value="DEDUCTED_IN_FNF">Deducted in FnF</MenuItem>
+                              <MenuItem value="PAID_REPLACED">Paid / Replaced</MenuItem>
+                              <MenuItem value="WAIVED">Waived</MenuItem>
+                            </TextField>
+                            {settleResolution !== 'WAIVED' && (
+                              <TextField
+                                size="small"
+                                type="number"
+                                label="Settled Amount (₹)"
+                                value={settleAmount}
+                                onChange={(e) => setSettleAmount(e.target.value)}
+                                fullWidth
+                              />
+                            )}
+                            <TextField
+                              size="small"
+                              label="Settlement Notes"
+                              value={settleNotes}
+                              onChange={(e) => setSettleNotes(e.target.value)}
+                              fullWidth
+                            />
+                            <Stack direction="row" spacing={1}>
+                              <Button size="small" variant="outlined" fullWidth onClick={() => setSettlingClaimId(null)}>
+                                Cancel
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="warning"
+                                fullWidth
+                                disabled={settleClaimMutation.isPending}
+                                onClick={() =>
+                                  settleClaimMutation.mutate({
+                                    claimId: claim.id,
+                                    payload: {
+                                      resolution: settleResolution,
+                                      settledAmount: settleResolution === 'WAIVED' ? 0 : Number(settleAmount || 0),
+                                      settlementNotes: settleNotes.trim() || null,
+                                    },
+                                  })
+                                }
+                              >
+                                {settleClaimMutation.isPending ? 'Saving...' : 'Confirm'}
+                              </Button>
+                            </Stack>
+                          </Stack>
+                        )}
+                      </Paper>
+                    );
+                  })}
+                </Stack>
+              </Box>
+            </>
+          )}
 
           {(person.custodyHeld || []).length > 0 && (
             <>

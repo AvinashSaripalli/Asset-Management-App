@@ -20,6 +20,7 @@ import {
 import { Download, Printer, Search } from 'lucide-react';
 import api from '../services/api';
 import StatusChip from '../components/common/StatusChip';
+import { useMoney } from '../hooks/useMoney';
 
 const REPORT_TYPES = [
   { id: 'register', label: 'Asset Register' },
@@ -28,9 +29,6 @@ const REPORT_TYPES = [
   { id: 'warranty', label: 'Warranty Coverage' },
   { id: 'disposal', label: 'Disposal Register' },
 ];
-
-const formatINR = (val) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
 
 const COLUMNS_BY_TYPE = {
   register: [
@@ -79,9 +77,9 @@ const COLUMNS_BY_TYPE = {
   ],
 };
 
-function renderCellValue(col, row) {
+function renderCellValue(col, row, format) {
   const val = row[col.key];
-  if (col.money) return formatINR(val);
+  if (col.money) return format(val);
   if (col.key === 'status') return <StatusChip status={val} />;
   if (col.key === 'coverageStatus') {
     const color = val === 'Expired' ? 'error' : val === 'Expiring Soon' ? 'warning' : 'success';
@@ -105,6 +103,7 @@ function renderCellValue(col, row) {
 }
 
 export default function ReportsPage() {
+  const { format } = useMoney();
   const [type, setType] = useState('register');
   const [search, setSearch] = useState('');
 
@@ -176,7 +175,7 @@ export default function ReportsPage() {
                   {card.label}
                 </Typography>
                 <Typography variant="h5" sx={{ mt: 0.5 }}>
-                  {card.isCurrency ? formatINR(card.value) : card.value}
+                  {card.isCurrency ? format(card.value) : card.value}
                 </Typography>
               </CardContent>
             </Card>
@@ -239,7 +238,7 @@ export default function ReportsPage() {
                               : undefined
                         }
                       >
-                        {renderCellValue(c, row)}
+                        {renderCellValue(c, row, format)}
                       </TableCell>
                     ))}
                   </TableRow>

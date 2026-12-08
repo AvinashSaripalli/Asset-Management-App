@@ -12,6 +12,13 @@ import assetRoutes from './routes/assetRoutes.js';
 import floorAuditRoutes from './routes/floorAuditRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import metaRoutes from './routes/metaRoutes.js';
+import approvalRoutes from './routes/approvalRoutes.js';
+import approvalPolicyRoutes from './routes/approvalPolicyRoutes.js';
+import workOrderRoutes from './routes/workOrderRoutes.js';
+import inventoryRoutes from './routes/inventoryRoutes.js';
+import qrRoutes from './routes/qrRoutes.js';
+import scanRoutes from './routes/scanRoutes.js';
+import submitRequestRoutes from './routes/submitRequestRoutes.js';
 import { errorHandler } from './middlewares/errorMiddleware.js';
 
 const app = express();
@@ -58,6 +65,13 @@ app.use('/api/auth', authRoutes);
 app.use('/api/assets', assetRoutes);
 app.use('/api/floor-audits', floorAuditRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/approvals', approvalRoutes);
+app.use('/api/approval-policies', approvalPolicyRoutes);
+app.use('/api/work-orders', workOrderRoutes);
+app.use('/api/inventory', inventoryRoutes);
+app.use('/api/qr', qrRoutes);
+app.use('/api/scan', scanRoutes);
+app.use('/api/submit-request', submitRequestRoutes);
 app.use('/api', metaRoutes);
 
 app.use((req, res) => {

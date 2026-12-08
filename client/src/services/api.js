@@ -35,6 +35,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
+    const errorMsg = err.response?.data?.message || err.message || 'An unexpected error occurred';
     if (err.response?.status === 401) {
       localStorage.removeItem('eam_token');
       localStorage.removeItem('eam_org_id');

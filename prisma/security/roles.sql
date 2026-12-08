@@ -28,3 +28,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO eam_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO eam_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO eam_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO eam_app;
+
+-- Audit records are append-only for the application role: even a compromised API
+-- process cannot rewrite or delete history. The hash chain makes edits detectable.
+REVOKE UPDATE, DELETE ON "AuditLog" FROM eam_app;
+
+-- Decisions are immutable evidence of who approved what and when.
+REVOKE UPDATE, DELETE ON "ApprovalDecision" FROM eam_app;
