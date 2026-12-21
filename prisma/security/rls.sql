@@ -30,6 +30,12 @@ ALTER TABLE "Vendor" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "VendorContract" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "SoftwareLicense" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "LicenseAssignment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Notification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DiscoveredSoftware" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ProhibitedSoftware" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgentEnrollmentToken" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgentDevice" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DeviceSnapshot" ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation_organization ON "Organization";
 CREATE POLICY tenant_isolation_organization ON "Organization"
@@ -190,5 +196,35 @@ CREATE POLICY tenant_isolation_software_license ON "SoftwareLicense"
 
 DROP POLICY IF EXISTS tenant_isolation_license_assignment ON "LicenseAssignment";
 CREATE POLICY tenant_isolation_license_assignment ON "LicenseAssignment"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_notification ON "Notification";
+CREATE POLICY tenant_isolation_notification ON "Notification"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_discovered_software ON "DiscoveredSoftware";
+CREATE POLICY tenant_isolation_discovered_software ON "DiscoveredSoftware"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_prohibited_software ON "ProhibitedSoftware";
+CREATE POLICY tenant_isolation_prohibited_software ON "ProhibitedSoftware"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_agent_enrollment_token ON "AgentEnrollmentToken";
+CREATE POLICY tenant_isolation_agent_enrollment_token ON "AgentEnrollmentToken"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_agent_device ON "AgentDevice";
+CREATE POLICY tenant_isolation_agent_device ON "AgentDevice"
+  USING ("organizationId" = current_setting('app.current_organization_id', true))
+  WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));
+
+DROP POLICY IF EXISTS tenant_isolation_device_snapshot ON "DeviceSnapshot";
+CREATE POLICY tenant_isolation_device_snapshot ON "DeviceSnapshot"
   USING ("organizationId" = current_setting('app.current_organization_id', true))
   WITH CHECK ("organizationId" = current_setting('app.current_organization_id', true));

@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { Box, Typography, Button } from '@mui/material';
+import { Button, Flex, Typography } from 'antd';
 import { Eraser } from 'lucide-react';
 
 export default function SignaturePad({ onChange, label = 'Recipient Digital Signature' }) {
@@ -61,24 +61,16 @@ export default function SignaturePad({ onChange, label = 'Recipient Digital Sign
   };
 
   return (
-    <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.75 }}>
-        <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+    <div>
+      <Flex justify="space-between" align="center" style={{ marginBottom: 6 }}>
+        <Typography.Text type="secondary" strong style={{ fontSize: 12 }}>
           {label}
-        </Typography>
-        <Button size="small" startIcon={<Eraser size={12} />} onClick={clear} disabled={!hasInk} sx={{ py: 0.25, px: 1 }}>
+        </Typography.Text>
+        <Button size="small" icon={<Eraser size={12} />} onClick={clear} disabled={!hasInk}>
           Clear
         </Button>
-      </Box>
-      <Box
-        sx={{
-          border: '1px dashed #CBD5E1',
-          borderRadius: 2,
-          bgcolor: '#FFFFFF',
-          overflow: 'hidden',
-          touchAction: 'none',
-        }}
-      >
+      </Flex>
+      <div style={{ border: '1px dashed #CBD5E1', borderRadius: 8, background: '#FFFFFF', overflow: 'hidden', touchAction: 'none' }}>
         <canvas
           ref={canvasRef}
           width={380}
@@ -92,7 +84,7 @@ export default function SignaturePad({ onChange, label = 'Recipient Digital Sign
           onTouchEnd={endDraw}
           style={{ width: '100%', height: 100, display: 'block', cursor: 'crosshair' }}
         />
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }

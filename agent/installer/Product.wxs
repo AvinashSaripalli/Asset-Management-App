@@ -1,0 +1,19 @@
+﻿<Package Name="Asset Agent" Manufacturer="AssetFlow" Version="1.0.0" UpgradeCode="9f7c5d7e-9f9e-4d9f-bf4e-2e4d6d4d1111" Language="1033" Scope="perMachine">
+  <MajorUpgrade DowngradeErrorMessage="A newer version of Asset Agent is already installed." />
+  <MediaTemplate EmbedCab="yes" />
+  <Property Id="SERVER_URL" Value="$(var.ServerUrl)" />
+  <Property Id="ENROLL_TOKEN" Value="$(var.EnrollToken)" />
+
+  <StandardDirectory Id="ProgramFiles64Folder">
+    <Directory Id="INSTALLFOLDER" Name="AssetAgent">
+      <Component Id="AgentScript" Guid="3a2b0b1a-4f2a-4d5d-8f10-6d4b8d6a2222">
+        <File Id="AssetAgentPs1" Source="..\asset-agent.ps1" KeyPath="yes" />
+      </Component>
+    </Directory>
+  </StandardDirectory>
+
+  <CustomAction Id="RunEnroll" Directory="INSTALLFOLDER" ExeCommand='powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "[INSTALLFOLDER]asset-agent.ps1" -ServerUrl "[SERVER_URL]" -EnrollmentToken "[ENROLL_TOKEN]" -Once' Execute="deferred" Impersonate="no" Return="check" />
+  <InstallExecuteSequence>
+    <Custom Action="RunEnroll" After="InstallFiles">NOT Installed AND SERVER_URL AND ENROLL_TOKEN</Custom>
+  </InstallExecuteSequence>
+</Package>

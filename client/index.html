@@ -3,11 +3,106 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AssetFlow Enterprise — Asset Lifecycle & Custody</title>
+    <meta name="theme-color" content="#F6F7FB" />
+    <title>AssetFlow Enterprise — Asset Lifecycle &amp; Custody</title>
+    <style>
+      :root {
+        --af-bg: #F6F7FB;
+        --af-primary: #4F46E5;
+        --af-border: #E5E9F0;
+        --af-text: #0B1220;
+      }
+      html, body, #root { height: 100%; }
+      body {
+        margin: 0;
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--af-bg);
+        color: var(--af-text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+      }
+      * { box-sizing: border-box; }
+      ::selection { background: rgba(99, 102, 241, 0.18); }
+      a { color: var(--af-primary); }
+
+      * { scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent; }
+      *::-webkit-scrollbar { width: 10px; height: 10px; }
+      *::-webkit-scrollbar-track { background: transparent; }
+      *::-webkit-scrollbar-thumb {
+        background: #CBD5E1;
+        border-radius: 999px;
+        border: 2px solid transparent;
+        background-clip: content-box;
+      }
+      *::-webkit-scrollbar-thumb:hover { background: #94A3B8; background-clip: content-box; }
+
+      .af-hover-card {
+        transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+        will-change: transform;
+      }
+      .af-hover-card:hover {
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.09) !important;
+        transform: translateY(-2px);
+        border-color: #DCE2EC !important;
+      }
+
+      .af-page-enter { animation: afPageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      @keyframes afPageEnter {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+      }
+
+      .ant-table-thead > tr > th {
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 700 !important;
+      }
+      .ant-table-wrapper .ant-table { background: transparent; }
+      .ant-table-wrapper .ant-table-tbody > tr > td { transition: background 0.15s ease; }
+
+      .ant-card { background-image: linear-gradient(180deg, #FFFFFF 0%, #FDFDFF 100%); }
+
+      .ant-btn-primary:not(.ant-btn-dangerous):not(.ant-btn-background-ghost) {
+        background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
+        border-color: transparent;
+      }
+      .ant-btn-primary:not(.ant-btn-dangerous):not(.ant-btn-background-ghost):hover {
+        background: linear-gradient(135deg, #4338CA 0%, #4F46E5 100%) !important;
+        border-color: transparent !important;
+      }
+
+      .ant-tag-checkable {
+        background: #F1F5F9;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-weight: 600;
+        color: #475569;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+      .ant-tag-checkable:not(.ant-tag-checkable-checked):hover {
+        background: #E9EDF5;
+        color: #1E293B;
+      }
+      .ant-tag-checkable-checked {
+        background: #EEF2FF !important;
+        border-color: #C7D2FE;
+        color: #3730A3 !important;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .af-hover-card, .af-page-enter { animation: none; transition: none; }
+      }
+      @media print {
+        .no-print { display: none !important; }
+        body { background: #fff; }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
   </head>

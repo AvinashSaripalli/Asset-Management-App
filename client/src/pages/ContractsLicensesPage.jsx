@@ -1,45 +1,84 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Box,
-  Typography,
-  Tabs,
-  Tab,
-  Card,
-  CardContent,
-  Stack,
-  Button,
-  Chip,
-  LinearProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  MenuItem,
   Alert,
-  Snackbar,
-  CircularProgress,
+  Button,
+  Card,
   Divider,
-} from '@mui/material';
-import { FileCheck2, KeyRound, Building, Plus, UserPlus, UserMinus } from 'lucide-react';
+  Flex,
+  Input,
+  Modal,
+  Progress,
+  Select,
+  Spin,
+  Tabs,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
+import { AlertTriangle, FileCheck2, KeyRound, Building, Plus, UserPlus, UserMinus, Search } from 'lucide-react';
 import api from '../services/api';
+import { EmptyState, PageHeader, SavedViewsBar, StatCard, StatGrid, StatusChip } from '../components/ui';
 import { useMoney } from '../hooks/useMoney';
+import useSavedViews from '../hooks/useSavedViews';
 import { useAuth } from '../context/AuthContext';
 import { PERMISSIONS, can } from '../permissions';
 
-const COMPLIANCE_COLOR = {
-  COMPLIANT: 'success',
-  NEAR_CAPACITY: 'warning',
-  OVER_ALLOCATED: 'error',
+const Loading = () => (
+  <Flex justify="center" style={{ padding: '40px 0' }}>
+    <Spin />
+  </Flex>
+);
+
+const PILL_TAG = { marginInlineEnd: 0, borderRadius: 999, border: 'none', background: '#F1F5F9', color: '#475569', fontWeight: 600 };
+
+const CONTRACT_TONE = {
+  ACTIVE: '#059669',
+  EXPIRING: '#D97706',
+  EXPIRED: '#DC2626',
+  CANCELLED: '#64748B',
 };
 
-const CONTRACT_STATUS_COLOR = {
-  ACTIVE: 'success',
-  EXPIRING: 'warning',
-  EXPIRED: 'error',
-  CANCELLED: 'default',
-};
+function EntityChip({ icon: Icon, color }) {
+  return (
+    <div
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        background: `linear-gradient(140deg, ${color}1F 0%, ${color}0A 100%)`,
+        border: `1px solid ${color}24`,
+        color,
+        display: 'grid',
+        placeItems: 'center',
+        flexShrink: 0,
+      }}
+    >
+      <Icon size={18} />
+    </div>
+  );
+}
+
+function InitialChip({ name, color = '#4F46E5' }) {
+  return (
+    <div
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        background: `linear-gradient(140deg, ${color} 0%, ${color}BB 100%)`,
+        color: '#fff',
+        display: 'grid',
+        placeItems: 'center',
+        fontWeight: 800,
+        fontSize: 15,
+        flexShrink: 0,
+      }}
+    >
+      {(name || '?').charAt(0).toUpperCase()}
+    </div>
+  );
+}
 
 export default function ContractsLicensesPage() {
   const { user } = useAuth();
@@ -49,8 +88,10 @@ export default function ContractsLicensesPage() {
   const canIssue = can(user, PERMISSIONS.ASSET_ISSUE);
 
   const [tab, setTab] = useState('licenses');
-  const [toastMsg, setToastMsg] = useState('');
+  const [search, setSearch] = useState('');
+  const [viewId, setViewId] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const { views, saveView, removeView } = useSavedViews('assetflow.contracts.views');
 
   const [vendorOpen, setVendorOpen] = useState(false);
   const [vendorForm, setVendorForm] = useState({ name: '', contactName: '', contactEmail: '', contactPhone: '', slaTier: 'STANDARD' });
@@ -108,13 +149,22 @@ export default function ContractsLicensesPage() {
     queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
   };
 
+  const q = search.trim().toLowerCase();
+  const matches = (values) => !q || values.filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+  const renewTime = (d) => (d ? new Date(d).getTime() : Number.MAX_SAFE_INTEGER);
+  const sortedLicenses = licenses.filter((l) => matches([l.name, l.publisher])).sort((a, b) => renewTime(a.renewalDate) - renewTime(b.renewalDate));
+  const sortedContracts = contracts
+    .filter((c) => matches([c.title, c.contractNumber, c.vendor?.name]))
+    .sort((a, b) => (a.daysRemaining ?? Number.MAX_SAFE_INTEGER) - (b.daysRemaining ?? Number.MAX_SAFE_INTEGER));
+  const filteredVendors = vendors.filter((v) => matches([v.name, v.contactName, v.contactEmail]));
+
   const createVendorMut = useMutation({
     mutationFn: (payload) => api.post('/governance/vendors', payload),
     onSuccess: () => {
       refreshAll();
       setVendorOpen(false);
       setVendorForm({ name: '', contactName: '', contactEmail: '', contactPhone: '', slaTier: 'STANDARD' });
-      setToastMsg('Vendor registered');
+      message.success('Vendor registered');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to add vendor'),
   });
@@ -125,7 +175,7 @@ export default function ContractsLicensesPage() {
       refreshAll();
       setContractOpen(false);
       setContractForm({ vendorId: '', contractNumber: '', title: '', contractType: 'AMC', startDate: '', endDate: '', annualCost: '', noticeDays: 30 });
-      setToastMsg('Contract added');
+      message.success('Contract added');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to add contract'),
   });
@@ -136,7 +186,7 @@ export default function ContractsLicensesPage() {
       refreshAll();
       setLicenseOpen(false);
       setLicenseForm({ name: '', publisher: '', vendorId: '', contractId: '', licenseType: 'PER_USER', totalSeats: 10, costPerSeat: '', renewalDate: '' });
-      setToastMsg('Software license created');
+      message.success('Software license created');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to add license'),
   });
@@ -147,7 +197,7 @@ export default function ContractsLicensesPage() {
       refreshAll();
       setAssignTarget(null);
       setAssignForm({ userId: '', notes: '' });
-      setToastMsg('License seat assigned');
+      message.success('License seat assigned');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to assign seat'),
   });
@@ -156,279 +206,372 @@ export default function ContractsLicensesPage() {
     mutationFn: ({ licenseId, assignmentId }) => api.post(`/governance/licenses/${licenseId}/revoke/${assignmentId}`),
     onSuccess: () => {
       refreshAll();
-      setToastMsg('License seat reclaimed');
+      message.success('License seat reclaimed');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Failed to reclaim seat'),
   });
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Box>
-          <Typography variant="h4">Contracts & Software Licenses</Typography>
-          <Typography variant="body2">
-            Govern software seat compliance, AMC/warranty renewals, and vendor SLAs
-          </Typography>
-        </Box>
-        {canManage && (
-          <Stack direction="row" spacing={1}>
-            <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => setVendorOpen(true)}>
-              Add Vendor
-            </Button>
-            <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => setContractOpen(true)}>
-              Add Contract
-            </Button>
-            <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setLicenseOpen(true)}>
-              Add License
-            </Button>
-          </Stack>
+    <Flex vertical gap={20}>
+      <PageHeader
+        eyebrow="Governance"
+        title="Contracts & Software Licenses"
+        subtitle="Govern software seat compliance, AMC/warranty renewals, and vendor SLAs."
+        actions={canManage && (
+          <>
+            <Button icon={<Plus size={16} />} onClick={() => setVendorOpen(true)}>Add Vendor</Button>
+            <Button icon={<Plus size={16} />} onClick={() => setContractOpen(true)}>Add Contract</Button>
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => setLicenseOpen(true)}>Add License</Button>
+          </>
         )}
-      </Box>
+      />
 
-      {errorMsg && (
-        <Alert severity="error" onClose={() => setErrorMsg('')}>
-          {errorMsg}
-        </Alert>
-      )}
+      {errorMsg && <Alert type="error" showIcon closable message={errorMsg} onClose={() => setErrorMsg('')} />}
 
-      <Card>
-        <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 2, borderBottom: '1px solid #E2E8F0' }}>
-          <Tab value="licenses" label={`Software & SaaS (${licenses.length})`} icon={<KeyRound size={15} />} iconPosition="start" />
-          <Tab value="contracts" label={`AMC & Contracts (${contracts.length})`} icon={<FileCheck2 size={15} />} iconPosition="start" />
-          <Tab value="vendors" label={`Vendors (${vendors.length})`} icon={<Building size={15} />} iconPosition="start" />
-        </Tabs>
+      <StatGrid>
+        <StatCard icon={KeyRound} label="Software licenses" value={String(licenses.length)} sub="Tracked entitlements" />
+        <StatCard icon={FileCheck2} label="Contracts" value={String(contracts.length)} sub="AMC, warranty & leases" color="#0891B2" />
+        <StatCard icon={Building} label="Vendors" value={String(vendors.length)} sub="Registered suppliers" color="#059669" />
+        <StatCard
+          icon={AlertTriangle}
+          label="Seat compliance"
+          value={String(licenses.filter((l) => l.complianceStatus === 'OVER_ALLOCATED').length)}
+          sub="Over-allocated licenses"
+          color="#DC2626"
+        />
+      </StatGrid>
 
-        <CardContent sx={{ p: 2.5 }}>
-          {tab === 'licenses' && (
-            licensesLoading ? (
-              <Box sx={{ py: 5, display: 'flex', justifyContent: 'center' }}><CircularProgress size={24} /></Box>
-            ) : licenses.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
-                No software licenses recorded yet. Add a license to track seat allocations and renewals.
-              </Typography>
-            ) : (
-              <Stack spacing={1.5}>
-                {licenses.map((lic) => {
-                  const pct = lic.totalSeats > 0 ? Math.min(100, Math.round((lic.usedSeats / lic.totalSeats) * 100)) : 0;
-                  return (
-                    <Box key={lic.id} sx={{ p: 2, borderRadius: 2, border: '1px solid #E2E8F0' }}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5} alignItems={{ sm: 'center' }}>
-                        <Box>
-                          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{lic.name}</Typography>
-                            <Chip size="small" label={lic.licenseType.replaceAll('_', ' ')} variant="outlined" />
-                            <Chip size="small" label={lic.complianceStatus.replaceAll('_', ' ')} color={COMPLIANCE_COLOR[lic.complianceStatus]} />
-                          </Stack>
-                          <Typography variant="caption" color="text.secondary">
-                            {lic.publisher || 'Publisher —'} · {lic.usedSeats} / {lic.totalSeats} seats used · {format(lic.costPerSeat)} / seat
+      <Card styles={{ body: { paddingTop: 0 } }}>
+        <Tabs
+          activeKey={tab}
+          onChange={setTab}
+          items={[
+            { key: 'licenses', label: <Flex align="center" gap={6}><KeyRound size={15} /> {`Software & SaaS (${licenses.length})`}</Flex> },
+            { key: 'contracts', label: <Flex align="center" gap={6}><FileCheck2 size={15} /> {`AMC & Contracts (${contracts.length})`}</Flex> },
+            { key: 'vendors', label: <Flex align="center" gap={6}><Building size={15} /> {`Vendors (${vendors.length})`}</Flex> },
+          ]}
+        />
+
+        <Flex gap={8} align="center" wrap="wrap" style={{ marginBottom: 16 }}>
+          <Input
+            size="small"
+            placeholder="Search this tab..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setViewId(''); }}
+            prefix={<Search size={16} color="#64748B" />}
+            style={{ flex: 1, minWidth: 220 }}
+          />
+          <SavedViewsBar
+            views={views}
+            viewId={viewId}
+            onApply={(id) => {
+              setViewId(id);
+              setSearch(views.find((v) => v.id === id)?.filters?.search || '');
+            }}
+            onSave={(name) => {
+              const id = saveView(name, { search });
+              setViewId(id);
+            }}
+            onDelete={(id) => {
+              removeView(id);
+              setViewId('');
+            }}
+            allLabel="All"
+          />
+          <div style={{ flex: 1 }} />
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Licenses and contracts are sorted by renewal urgency
+          </Typography.Text>
+        </Flex>
+
+        {tab === 'licenses' && (
+          licensesLoading ? (
+            <Loading />
+          ) : sortedLicenses.length === 0 ? (
+            <EmptyState icon={KeyRound} title="No software licenses yet" message="Add a license to track seat allocations and renewals." />
+          ) : (
+            <Flex vertical gap={12}>
+              {sortedLicenses.map((lic) => {
+                const pct = lic.totalSeats > 0 ? Math.min(100, Math.round((lic.usedSeats / lic.totalSeats) * 100)) : 0;
+                return (
+                  <div key={lic.id} className="af-hover-card" style={{ padding: 16, borderRadius: 14, border: '1px solid #EEF1F6', background: '#FFFFFF' }}>
+                    <Flex justify="space-between" gap={12} align="flex-start" wrap="wrap">
+                      <Flex gap={12} align="flex-start" style={{ minWidth: 0 }}>
+                        <EntityChip icon={KeyRound} color="#4F46E5" />
+                        <div style={{ minWidth: 0 }}>
+                          <Flex gap={8} align="center" wrap="wrap">
+                            <Typography.Text strong style={{ fontSize: 15.5 }}>{lic.name}</Typography.Text>
+                            <Tag style={PILL_TAG}>{lic.licenseType.replaceAll('_', ' ')}</Tag>
+                            <StatusChip status={lic.complianceStatus} />
+                          </Flex>
+                          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 2, fontSize: 12 }}>
+                            {lic.publisher || 'Unknown publisher'} · {format(lic.costPerSeat)} / seat
                             {lic.renewalDate ? ` · Renews ${new Date(lic.renewalDate).toLocaleDateString('en-IN')}` : ''}
-                          </Typography>
-                        </Box>
+                          </Typography.Text>
+                        </div>
+                      </Flex>
+                      <Flex gap={14} align="center" wrap>
+                        <div style={{ textAlign: 'right' }}>
+                          <Typography.Text strong style={{ display: 'block', fontSize: 15 }}>
+                            {`${lic.usedSeats} / ${lic.totalSeats}`}
+                          </Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 11 }}>seats used</Typography.Text>
+                        </div>
                         {canIssue && (
                           <Button
                             size="small"
-                            variant="outlined"
-                            startIcon={<UserPlus size={14} />}
+                            icon={<UserPlus size={14} />}
                             disabled={lic.availableSeats <= 0}
                             onClick={() => setAssignTarget(lic)}
                           >
                             Assign Seat
                           </Button>
                         )}
-                      </Stack>
-                      <LinearProgress variant="determinate" value={pct} sx={{ mt: 1.25, height: 6, borderRadius: 3, bgcolor: '#F1F5F9' }} />
-                      {lic.assignments.length > 0 && (
-                        <>
-                          <Divider sx={{ my: 1.25 }} />
-                          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                            {lic.assignments.map((a) => (
-                              <Chip
-                                key={a.id}
-                                size="small"
-                                label={a.user?.name || a.asset?.assetCode || 'Assigned'}
-                                onDelete={canIssue ? () => revokeSeatMut.mutate({ licenseId: lic.id, assignmentId: a.id }) : undefined}
-                                deleteIcon={<UserMinus size={13} />}
-                                variant="outlined"
-                              />
-                            ))}
-                          </Stack>
-                        </>
-                      )}
-                    </Box>
-                  );
-                })}
-              </Stack>
-            )
-          )}
+                      </Flex>
+                    </Flex>
+                    <Flex justify="space-between" style={{ marginTop: 12, fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>
+                      <span>{`${pct}% allocated`}</span>
+                      <span style={{ color: lic.availableSeats <= 0 ? '#B91C1C' : '#64748B' }}>
+                        {lic.availableSeats >= 0
+                          ? `${lic.availableSeats} seat(s) available`
+                          : `${Math.abs(lic.availableSeats)} seat(s) over capacity`}
+                      </span>
+                    </Flex>
+                    <Progress
+                      percent={pct}
+                      showInfo={false}
+                      strokeWidth={6}
+                      strokeColor={lic.complianceStatus === 'OVER_ALLOCATED' ? '#EF4444' : lic.complianceStatus === 'NEAR_CAPACITY' ? '#F59E0B' : '#4F46E5'}
+                      trailColor="#F1F5F9"
+                      style={{ marginTop: 4 }}
+                    />
+                    {lic.assignments.length > 0 && (
+                      <>
+                        <Divider style={{ margin: '10px 0' }} />
+                        <Flex gap={6} wrap="wrap">
+                          {lic.assignments.map((a) => (
+                            <Tag
+                              key={a.id}
+                              closable={canIssue}
+                              closeIcon={canIssue ? <UserMinus size={13} /> : undefined}
+                              onClose={(e) => {
+                                e.preventDefault();
+                                if (canIssue) revokeSeatMut.mutate({ licenseId: lic.id, assignmentId: a.id });
+                              }}
+                              style={{ ...PILL_TAG, background: '#F8FAFC', border: '1px solid #EEF1F6' }}
+                            >
+                              {a.user?.name || a.asset?.assetCode || 'Assigned'}
+                            </Tag>
+                          ))}
+                        </Flex>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </Flex>
+          )
+        )}
 
-          {tab === 'contracts' && (
-            contractsLoading ? (
-              <Box sx={{ py: 5, display: 'flex', justifyContent: 'center' }}><CircularProgress size={24} /></Box>
-            ) : contracts.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
-                No vendor contracts or AMCs recorded yet.
-              </Typography>
-            ) : (
-              <Stack spacing={1.25}>
-                {contracts.map((c) => (
-                  <Box key={c.id} sx={{ p: 2, borderRadius: 2, border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
-                    <Box>
-                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontFamily: 'JetBrains Mono, monospace' }}>{c.contractNumber}</Typography>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{c.title}</Typography>
-                        <Chip size="small" label={c.contractType.replaceAll('_', ' ')} variant="outlined" />
-                        <Chip size="small" label={c.computedStatus} color={CONTRACT_STATUS_COLOR[c.computedStatus]} />
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary">
-                        Vendor: {c.vendor?.name} ({c.vendor?.slaTier} SLA) · {format(c.annualCost)}/yr · Ends {new Date(c.endDate).toLocaleDateString('en-IN')}
-                        {c.daysRemaining >= 0 ? ` (${c.daysRemaining}d left)` : ` (${Math.abs(c.daysRemaining)}d overdue)`}
-                      </Typography>
-                    </Box>
-                  </Box>
-                ))}
-              </Stack>
-            )
-          )}
+        {tab === 'contracts' && (
+          contractsLoading ? (
+            <Loading />
+          ) : sortedContracts.length === 0 ? (
+            <EmptyState icon={FileCheck2} title="No contracts yet" message="Add AMC, warranty or lease contracts to track renewals." />
+          ) : (
+            <Flex vertical gap={10}>
+              {sortedContracts.map((c) => {
+                const tone = CONTRACT_TONE[c.computedStatus] || '#64748B';
+                const urgency = c.daysRemaining < 0 ? 'EXPIRED' : c.daysRemaining <= 30 ? 'EXPIRING' : 'ACTIVE';
+                const urgencyLabel = c.daysRemaining < 0 ? `${Math.abs(c.daysRemaining)}d overdue` : `${c.daysRemaining}d left`;
+                return (
+                  <div key={c.id} className="af-hover-card" style={{ padding: 16, borderRadius: 14, border: '1px solid #EEF1F6', background: '#FFFFFF' }}>
+                    <Flex justify="space-between" gap={14} align="flex-start" wrap="wrap">
+                      <Flex gap={12} align="flex-start" style={{ minWidth: 0 }}>
+                        <EntityChip icon={FileCheck2} color={tone} />
+                        <div style={{ minWidth: 0 }}>
+                          <Flex gap={8} align="center" wrap="wrap">
+                            <Typography.Text strong style={{ fontSize: 15.5 }}>{c.title}</Typography.Text>
+                            <StatusChip status={c.computedStatus} />
+                            <Tag style={PILL_TAG}>{c.contractType.replaceAll('_', ' ')}</Tag>
+                          </Flex>
+                          <Flex gap={12} align="center" wrap style={{ marginTop: 3 }}>
+                            <Typography.Text type="secondary" style={{ fontSize: 12, fontFamily: 'JetBrains Mono, monospace' }}>{c.contractNumber}</Typography.Text>
+                            <Flex align="center" gap={5}>
+                              <Building size={12} color="#94A3B8" />
+                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{c.vendor?.name} · {c.vendor?.slaTier} SLA</Typography.Text>
+                            </Flex>
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {`Ends ${new Date(c.endDate).toLocaleDateString('en-IN')}`}
+                            </Typography.Text>
+                          </Flex>
+                        </div>
+                      </Flex>
+                      <Flex vertical align="flex-end" gap={6}>
+                        <Typography.Text strong style={{ fontSize: 15 }}>
+                          {format(c.annualCost)}
+                          <span style={{ fontSize: 11, fontWeight: 500, color: '#94A3B8' }}> /yr</span>
+                        </Typography.Text>
+                        <StatusChip status={urgency} label={urgencyLabel} />
+                      </Flex>
+                    </Flex>
+                  </div>
+                );
+              })}
+            </Flex>
+          )
+        )}
 
-          {tab === 'vendors' && (
-            vendorsLoading ? (
-              <Box sx={{ py: 5, display: 'flex', justifyContent: 'center' }}><CircularProgress size={24} /></Box>
-            ) : vendors.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
-                No vendors registered yet.
-              </Typography>
-            ) : (
-              <Stack spacing={1.25}>
-                {vendors.map((v) => (
-                  <Box key={v.id} sx={{ p: 2, borderRadius: 2, border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-                    <Box>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{v.name}</Typography>
-                        <Chip size="small" label={`${v.slaTier} SLA`} color={v.slaTier === 'GOLD' ? 'warning' : 'default'} variant="outlined" />
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary">
+        {tab === 'vendors' && (
+          vendorsLoading ? (
+            <Loading />
+          ) : filteredVendors.length === 0 ? (
+            <EmptyState icon={Building} title="No vendors yet" message="Register vendors to attach contracts and licenses." />
+          ) : (
+            <Flex vertical gap={10}>
+              {filteredVendors.map((v) => (
+                <Flex
+                  key={v.id}
+                  className="af-hover-card"
+                  justify="space-between"
+                  align="center"
+                  wrap="wrap"
+                  gap={12}
+                  style={{ padding: 16, borderRadius: 14, border: '1px solid #EEF1F6', background: '#FFFFFF' }}
+                >
+                  <Flex gap={12} align="center" style={{ minWidth: 0 }}>
+                    <InitialChip name={v.name} color={v.slaTier === 'GOLD' ? '#D97706' : v.slaTier === 'SILVER' ? '#64748B' : '#4F46E5'} />
+                    <div style={{ minWidth: 0 }}>
+                      <Flex gap={8} align="center" wrap="wrap">
+                        <Typography.Text strong style={{ fontSize: 15.5 }}>{v.name}</Typography.Text>
+                        <Tag color={v.slaTier === 'GOLD' ? 'warning' : 'default'} style={PILL_TAG}>{`${v.slaTier} SLA`}</Tag>
+                      </Flex>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {[v.contactName, v.contactEmail, v.contactPhone].filter(Boolean).join(' · ') || 'No contact info'}
-                      </Typography>
-                    </Box>
-                    <Typography variant="caption" color="text.secondary">
-                      {v._count?.contracts || 0} contract(s) · {v._count?.licenses || 0} license(s)
-                    </Typography>
-                  </Box>
-                ))}
-              </Stack>
-            )
-          )}
-        </CardContent>
+                      </Typography.Text>
+                    </div>
+                  </Flex>
+                  <Flex gap={6} wrap="wrap">
+                    <Tag style={PILL_TAG}>{`${v._count?.contracts || 0} contracts`}</Tag>
+                    <Tag style={PILL_TAG}>{`${v._count?.licenses || 0} licenses`}</Tag>
+                  </Flex>
+                </Flex>
+              ))}
+            </Flex>
+          )
+        )}
       </Card>
 
-      {/* Add Vendor Dialog */}
-      <Dialog open={vendorOpen} onClose={() => setVendorOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Register Vendor</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={1.5} sx={{ mt: 0.5 }}>
-            <TextField label="Vendor Name" value={vendorForm.name} onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })} fullWidth required />
-            <TextField select label="SLA Tier" value={vendorForm.slaTier} onChange={(e) => setVendorForm({ ...vendorForm, slaTier: e.target.value })} fullWidth>
-              {['GOLD', 'SILVER', 'STANDARD'].map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-            </TextField>
-            <TextField label="Contact Name" value={vendorForm.contactName} onChange={(e) => setVendorForm({ ...vendorForm, contactName: e.target.value })} fullWidth />
-            <TextField label="Contact Email" value={vendorForm.contactEmail} onChange={(e) => setVendorForm({ ...vendorForm, contactEmail: e.target.value })} fullWidth />
-            <TextField label="Contact Phone" value={vendorForm.contactPhone} onChange={(e) => setVendorForm({ ...vendorForm, contactPhone: e.target.value })} fullWidth />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setVendorOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={!vendorForm.name.trim() || createVendorMut.isPending} onClick={() => createVendorMut.mutate(vendorForm)}>
-            Save Vendor
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Modal
+        open={vendorOpen}
+        onCancel={() => setVendorOpen(false)}
+        title="Register Vendor"
+        okText="Save Vendor"
+        confirmLoading={createVendorMut.isPending}
+        okButtonProps={{ disabled: !vendorForm.name.trim() || createVendorMut.isPending }}
+        onOk={() => createVendorMut.mutate(vendorForm)}
+      >
+        <Flex vertical gap={12} style={{ marginTop: 8 }}>
+          <Input placeholder="Vendor Name" value={vendorForm.name} onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })} />
+          <Select
+            value={vendorForm.slaTier}
+            onChange={(v) => setVendorForm({ ...vendorForm, slaTier: v })}
+            options={['GOLD', 'SILVER', 'STANDARD'].map((t) => ({ value: t, label: t }))}
+          />
+          <Input placeholder="Contact Name" value={vendorForm.contactName} onChange={(e) => setVendorForm({ ...vendorForm, contactName: e.target.value })} />
+          <Input placeholder="Contact Email" value={vendorForm.contactEmail} onChange={(e) => setVendorForm({ ...vendorForm, contactEmail: e.target.value })} />
+          <Input placeholder="Contact Phone" value={vendorForm.contactPhone} onChange={(e) => setVendorForm({ ...vendorForm, contactPhone: e.target.value })} />
+        </Flex>
+      </Modal>
 
-      {/* Add Contract Dialog */}
-      <Dialog open={contractOpen} onClose={() => setContractOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Add AMC / Vendor Contract</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={1.5} sx={{ mt: 0.5 }}>
-            <TextField select label="Vendor" value={contractForm.vendorId} onChange={(e) => setContractForm({ ...contractForm, vendorId: e.target.value })} fullWidth required>
-              {vendors.map((v) => <MenuItem key={v.id} value={v.id}>{v.name}</MenuItem>)}
-            </TextField>
-            <Stack direction="row" spacing={1.5}>
-              <TextField label="Contract Number" value={contractForm.contractNumber} onChange={(e) => setContractForm({ ...contractForm, contractNumber: e.target.value })} fullWidth required />
-              <TextField select label="Type" value={contractForm.contractType} onChange={(e) => setContractForm({ ...contractForm, contractType: e.target.value })} fullWidth>
-                {['AMC', 'WARRANTY', 'LEASE', 'SAAS_AGREEMENT', 'SUPPORT'].map((t) => <MenuItem key={t} value={t}>{t.replaceAll('_', ' ')}</MenuItem>)}
-              </TextField>
-            </Stack>
-            <TextField label="Title / Scope" value={contractForm.title} onChange={(e) => setContractForm({ ...contractForm, title: e.target.value })} fullWidth required />
-            <Stack direction="row" spacing={1.5}>
-              <TextField type="date" label="Start Date" InputLabelProps={{ shrink: true }} value={contractForm.startDate} onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })} fullWidth required />
-              <TextField type="date" label="End Date" InputLabelProps={{ shrink: true }} value={contractForm.endDate} onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })} fullWidth required />
-            </Stack>
-            <Stack direction="row" spacing={1.5}>
-              <TextField type="number" label="Annual Cost" value={contractForm.annualCost} onChange={(e) => setContractForm({ ...contractForm, annualCost: e.target.value })} fullWidth />
-              <TextField type="number" label="Renewal Notice (Days)" value={contractForm.noticeDays} onChange={(e) => setContractForm({ ...contractForm, noticeDays: e.target.value })} fullWidth />
-            </Stack>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setContractOpen(false)}>Cancel</Button>
-          <Button
-            variant="contained"
-            disabled={!contractForm.vendorId || !contractForm.contractNumber || !contractForm.title || !contractForm.startDate || !contractForm.endDate || createContractMut.isPending}
-            onClick={() => createContractMut.mutate(contractForm)}
-          >
-            Save Contract
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Modal
+        open={contractOpen}
+        onCancel={() => setContractOpen(false)}
+        title="Add AMC / Vendor Contract"
+        okText="Save Contract"
+        width={620}
+        confirmLoading={createContractMut.isPending}
+        okButtonProps={{ disabled: !contractForm.vendorId || !contractForm.contractNumber || !contractForm.title || !contractForm.startDate || !contractForm.endDate || createContractMut.isPending }}
+        onOk={() => createContractMut.mutate(contractForm)}
+      >
+        <Flex vertical gap={12} style={{ marginTop: 8 }}>
+          <Select
+            value={contractForm.vendorId || undefined}
+            onChange={(v) => setContractForm({ ...contractForm, vendorId: v })}
+            placeholder="Vendor"
+            options={vendors.map((v) => ({ value: v.id, label: v.name }))}
+          />
+          <Flex gap={12}>
+            <Input placeholder="Contract Number" value={contractForm.contractNumber} onChange={(e) => setContractForm({ ...contractForm, contractNumber: e.target.value })} style={{ flex: 1 }} />
+            <Select
+              value={contractForm.contractType}
+              onChange={(v) => setContractForm({ ...contractForm, contractType: v })}
+              style={{ flex: 1 }}
+              options={['AMC', 'WARRANTY', 'LEASE', 'SAAS_AGREEMENT', 'SUPPORT'].map((t) => ({ value: t, label: t.replaceAll('_', ' ') }))}
+            />
+          </Flex>
+          <Input placeholder="Title / Scope" value={contractForm.title} onChange={(e) => setContractForm({ ...contractForm, title: e.target.value })} />
+          <Flex gap={12}>
+            <Input type="date" placeholder="Start Date" value={contractForm.startDate} onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })} style={{ flex: 1 }} />
+            <Input type="date" placeholder="End Date" value={contractForm.endDate} onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })} style={{ flex: 1 }} />
+          </Flex>
+          <Flex gap={12}>
+            <Input type="number" placeholder="Annual Cost" value={contractForm.annualCost} onChange={(e) => setContractForm({ ...contractForm, annualCost: e.target.value })} style={{ flex: 1 }} />
+            <Input type="number" placeholder="Renewal Notice (Days)" value={contractForm.noticeDays} onChange={(e) => setContractForm({ ...contractForm, noticeDays: e.target.value })} style={{ flex: 1 }} />
+          </Flex>
+        </Flex>
+      </Modal>
 
-      {/* Add License Dialog */}
-      <Dialog open={licenseOpen} onClose={() => setLicenseOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Add Software / SaaS License</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={1.5} sx={{ mt: 0.5 }}>
-            <TextField label="Software Name" placeholder="e.g. Microsoft 365 Business" value={licenseForm.name} onChange={(e) => setLicenseForm({ ...licenseForm, name: e.target.value })} fullWidth required />
-            <Stack direction="row" spacing={1.5}>
-              <TextField label="Publisher" value={licenseForm.publisher} onChange={(e) => setLicenseForm({ ...licenseForm, publisher: e.target.value })} fullWidth />
-              <TextField select label="License Type" value={licenseForm.licenseType} onChange={(e) => setLicenseForm({ ...licenseForm, licenseType: e.target.value })} fullWidth>
-                {['PER_USER', 'PER_DEVICE', 'SITE', 'SUBSCRIPTION'].map((t) => <MenuItem key={t} value={t}>{t.replaceAll('_', ' ')}</MenuItem>)}
-              </TextField>
-            </Stack>
-            <Stack direction="row" spacing={1.5}>
-              <TextField type="number" label="Total Seats" value={licenseForm.totalSeats} onChange={(e) => setLicenseForm({ ...licenseForm, totalSeats: e.target.value })} fullWidth required />
-              <TextField type="number" label="Cost Per Seat" value={licenseForm.costPerSeat} onChange={(e) => setLicenseForm({ ...licenseForm, costPerSeat: e.target.value })} fullWidth />
-            </Stack>
-            <TextField type="date" label="Renewal Date (optional)" InputLabelProps={{ shrink: true }} value={licenseForm.renewalDate} onChange={(e) => setLicenseForm({ ...licenseForm, renewalDate: e.target.value })} fullWidth />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setLicenseOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={!licenseForm.name.trim() || createLicenseMut.isPending} onClick={() => createLicenseMut.mutate(licenseForm)}>
-            Save License
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Modal
+        open={licenseOpen}
+        onCancel={() => setLicenseOpen(false)}
+        title="Add Software / SaaS License"
+        okText="Save License"
+        width={620}
+        confirmLoading={createLicenseMut.isPending}
+        okButtonProps={{ disabled: !licenseForm.name.trim() || createLicenseMut.isPending }}
+        onOk={() => createLicenseMut.mutate(licenseForm)}
+      >
+        <Flex vertical gap={12} style={{ marginTop: 8 }}>
+          <Input placeholder="Software Name (e.g. Microsoft 365 Business)" value={licenseForm.name} onChange={(e) => setLicenseForm({ ...licenseForm, name: e.target.value })} />
+          <Flex gap={12}>
+            <Input placeholder="Publisher" value={licenseForm.publisher} onChange={(e) => setLicenseForm({ ...licenseForm, publisher: e.target.value })} style={{ flex: 1 }} />
+            <Select
+              value={licenseForm.licenseType}
+              onChange={(v) => setLicenseForm({ ...licenseForm, licenseType: v })}
+              style={{ flex: 1 }}
+              options={['PER_USER', 'PER_DEVICE', 'SITE', 'SUBSCRIPTION'].map((t) => ({ value: t, label: t.replaceAll('_', ' ') }))}
+            />
+          </Flex>
+          <Flex gap={12}>
+            <Input type="number" placeholder="Total Seats" value={licenseForm.totalSeats} onChange={(e) => setLicenseForm({ ...licenseForm, totalSeats: e.target.value })} style={{ flex: 1 }} />
+            <Input type="number" placeholder="Cost Per Seat" value={licenseForm.costPerSeat} onChange={(e) => setLicenseForm({ ...licenseForm, costPerSeat: e.target.value })} style={{ flex: 1 }} />
+          </Flex>
+          <Input type="date" placeholder="Renewal Date (optional)" value={licenseForm.renewalDate} onChange={(e) => setLicenseForm({ ...licenseForm, renewalDate: e.target.value })} />
+        </Flex>
+      </Modal>
 
-      {/* Assign Seat Dialog */}
-      <Dialog open={Boolean(assignTarget)} onClose={() => setAssignTarget(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Assign Seat — {assignTarget?.name}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={1.5} sx={{ mt: 0.5 }}>
-            <TextField select label="Staff Member" value={assignForm.userId} onChange={(e) => setAssignForm({ ...assignForm, userId: e.target.value })} fullWidth required>
-              {users.filter((u) => u.status === 'ACTIVE').map((u) => (
-                <MenuItem key={u.id} value={u.id}>{u.name} ({u.email})</MenuItem>
-              ))}
-            </TextField>
-            <TextField label="Notes (optional)" value={assignForm.notes} onChange={(e) => setAssignForm({ ...assignForm, notes: e.target.value })} fullWidth />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAssignTarget(null)}>Cancel</Button>
-          <Button variant="contained" disabled={!assignForm.userId || assignSeatMut.isPending} onClick={() => assignSeatMut.mutate({ licenseId: assignTarget.id, payload: assignForm })}>
-            Assign Seat
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Snackbar open={Boolean(toastMsg)} autoHideDuration={3500} onClose={() => setToastMsg('')} message={toastMsg} />
-    </Box>
+      <Modal
+        open={Boolean(assignTarget)}
+        onCancel={() => setAssignTarget(null)}
+        title={`Assign Seat — ${assignTarget?.name || ''}`}
+        okText="Assign Seat"
+        confirmLoading={assignSeatMut.isPending}
+        okButtonProps={{ disabled: !assignForm.userId || assignSeatMut.isPending }}
+        onOk={() => assignSeatMut.mutate({ licenseId: assignTarget.id, payload: assignForm })}
+      >
+        <Flex vertical gap={12} style={{ marginTop: 8 }}>
+          <Select
+            value={assignForm.userId || undefined}
+            onChange={(v) => setAssignForm({ ...assignForm, userId: v })}
+            placeholder="Staff Member"
+            showSearch
+            optionFilterProp="label"
+            options={users.filter((u) => u.status === 'ACTIVE').map((u) => ({ value: u.id, label: `${u.name} (${u.email})` }))}
+          />
+          <Input placeholder="Notes (optional)" value={assignForm.notes} onChange={(e) => setAssignForm({ ...assignForm, notes: e.target.value })} />
+        </Flex>
+      </Modal>
+    </Flex>
   );
 }

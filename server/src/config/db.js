@@ -49,6 +49,12 @@ const TENANT_MODELS = new Set([
   'VendorContract',
   'SoftwareLicense',
   'LicenseAssignment',
+  'AgentEnrollmentToken',
+  'AgentDevice',
+  'DeviceSnapshot',
+  'Notification',
+  'DiscoveredSoftware',
+  'ProhibitedSoftware',
 ]);
 
 function delegateName(model) {

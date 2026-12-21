@@ -25,6 +25,7 @@ const envSchema = z.object({
   MFA_JWT_SECRET: z.string().min(32, 'MFA_JWT_SECRET must be at least 32 characters').optional(),
   MFA_ISSUER: z.string().default('AssetFlow'),
   CLIENT_URL: z.string().default('http://localhost:5174'),
+  AGENT_PUBLIC_URL: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   REDIS_URL: z.string().url('REDIS_URL must be a valid redis:// URL').optional(),
 });

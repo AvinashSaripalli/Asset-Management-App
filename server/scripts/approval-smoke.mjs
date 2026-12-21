@@ -222,11 +222,17 @@ try {
   }
   assert.equal(selfBlocked, true, 'requester must not approve their own request');
 
-  const detail = await getApproval({
-    organizationId: org.id,
-    user: { id: itApprover.id, role: 'IT', permissions: APPROVAL_PERMISSIONS },
-    requestId: created.id,
-  });
+  let detail;
+  await runWithTenant(
+    { actorOrgId: org.id, activeOrgId: org.id, userId: itApprover.id, isMsp: false },
+    async () => {
+      detail = await getApproval({
+        organizationId: org.id,
+        user: { id: itApprover.id, role: 'IT', permissions: APPROVAL_PERMISSIONS },
+        requestId: created.id,
+      });
+    }
+  );
   assert.equal(detail.status, 'EXECUTED');
 
   console.log('approval smoke: PASS');

@@ -1,27 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
+import { Alert, Button, Divider, Drawer, Flex, Grid, Input, Modal, Select, Skeleton, Tag, Typography } from 'antd';
 import {
-  Drawer,
-  Box,
-  Typography,
-  IconButton,
-  Button,
-  Divider,
-  TextField,
-  MenuItem,
-  Alert,
-  Stack,
-  Chip,
-  Paper,
-  Skeleton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-} from '@mui/material';
-import {
-  X,
+  Pencil,
   UserPlus,
   CornerDownLeft,
   Printer,
@@ -29,15 +11,29 @@ import {
   Wrench,
   MapPin,
   Trash2,
-  Pencil,
   CheckCircle,
 } from 'lucide-react';
 import api from '../../services/api';
-import StatusChip from '../common/StatusChip';
+import StatusChip from '../ui/StatusChip';
 import SignaturePad from '../common/SignaturePad';
 import StickerStudioDialog from './StickerStudioDialog';
 import AssetFormDialog from './AssetFormDialog';
 import { useMoney } from '../../hooks/useMoney';
+
+const CONDITIONS = ['NEW', 'GOOD', 'FAIR', 'DAMAGED'];
+
+function Panel({ title, tone = 'default', children }) {
+  const toneStyle =
+    tone === 'danger'
+      ? { background: '#FEF2F2', border: '1px solid #FECACA' }
+      : { background: '#F8FAFC', border: '1px solid #E2E8F0' };
+  return (
+    <div style={{ padding: 16, borderRadius: 8, ...toneStyle }}>
+      <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>{title}</Typography.Text>
+      {children}
+    </div>
+  );
+}
 
 function printDeliveryReceipt(asset, custodyEvent) {
   const win = window.open('', '_blank', 'width=720,height=800');
@@ -76,6 +72,7 @@ function printDeliveryReceipt(asset, custodyEvent) {
 export default function AssetDrawer({ assetId, onClose, onNotify }) {
   const queryClient = useQueryClient();
   const { format } = useMoney();
+  const screens = Grid.useBreakpoint();
   const [mode, setMode] = useState('view');
   const [disposalConfirmOpen, setDisposalConfirmOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -217,64 +214,68 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
 
   return (
     <>
-      <Drawer anchor="right" open={Boolean(assetId)} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 490 } } }}>
-        <Box sx={{ p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #E2E8F0' }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="caption" sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: 'secondary.main' }}>
+      <Drawer
+        open={Boolean(assetId)}
+        onClose={onClose}
+        width={screens.sm ? 490 : '100%'}
+        title={
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: '#4F46E5', fontSize: 12, display: 'block' }}>
               {asset?.assetCode || 'LOADING...'}
-            </Typography>
-            <Typography variant="h6" noWrap>
+            </Typography.Text>
+            <Typography.Text strong style={{ fontSize: 16, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {asset?.name || 'Asset Details'}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            {asset && (
-              <IconButton size="small" onClick={() => setEditOpen(true)} title="Edit Master Data">
-                <Pencil size={16} />
-              </IconButton>
-            )}
-            <IconButton onClick={onClose} size="small">
-              <X size={18} />
-            </IconButton>
-          </Box>
-        </Box>
-
+            </Typography.Text>
+          </div>
+        }
+        extra={
+          asset ? (
+            <Button type="text" icon={<Pencil size={16} />} onClick={() => setEditOpen(true)} title="Edit Master Data" />
+          ) : null
+        }
+        styles={{ body: { padding: 20 } }}
+      >
         {isLoading || !asset ? (
-          <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Skeleton variant="rounded" height={40} />
-            <Skeleton variant="rounded" height={90} />
-            <Skeleton variant="rounded" height={160} />
-          </Box>
+          <Flex vertical gap={16}>
+            <Skeleton.Button active block style={{ height: 40 }} />
+            <Skeleton.Button active block style={{ height: 90 }} />
+            <Skeleton.Button active block style={{ height: 160 }} />
+          </Flex>
         ) : (
-          <Box sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2.25, overflowY: 'auto' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-              <Box sx={{ display: 'flex', gap: 1 }}>
+          <Flex vertical gap={18}>
+            <Flex align="center" justify="space-between" gap={8} wrap="wrap">
+              <Flex gap={8}>
                 <StatusChip status={asset.status} />
-                <Chip size="small" variant="outlined" label={`Condition: ${asset.condition}`} />
-              </Box>
-              <Button size="small" variant="outlined" startIcon={<Printer size={14} />} onClick={() => setStickerOpen(true)}>
+                <Tag bordered>{`Condition: ${asset.condition}`}</Tag>
+              </Flex>
+              <Button size="small" icon={<Printer size={14} />} onClick={() => setStickerOpen(true)}>
                 QR Tag
               </Button>
-            </Box>
+            </Flex>
 
             {isTerminal && (
-              <Alert severity={asset.status === 'LOST' ? 'error' : 'info'}>
-                Marked as <strong>{asset.disposalMethod || asset.status}</strong>
-                {asset.disposalNotes ? `: ${asset.disposalNotes}` : ''}
-              </Alert>
+              <Alert
+                type={asset.status === 'LOST' ? 'error' : 'info'}
+                showIcon
+                message={
+                  <span>
+                    Marked as <strong>{asset.disposalMethod || asset.status}</strong>
+                    {asset.disposalNotes ? `: ${asset.disposalNotes}` : ''}
+                  </span>
+                }
+              />
             )}
 
-            {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
+            {errorMsg && <Alert type="error" showIcon message={errorMsg} />}
 
-            {/* Lifecycle Action Bar */}
             {mode === 'view' && !isTerminal && (
-              <Stack spacing={1}>
-                <Stack direction="row" spacing={1}>
+              <Flex vertical gap={8}>
+                <Flex gap={8}>
                   {asset.status === 'AVAILABLE' && (
                     <Button
-                      variant="contained"
-                      fullWidth
-                      startIcon={<UserPlus size={15} />}
+                      type="primary"
+                      block
+                      icon={<UserPlus size={15} />}
                       onClick={() => {
                         setErrorMsg('');
                         setCondition(asset.condition);
@@ -286,10 +287,9 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                   )}
                   {asset.status === 'ASSIGNED' && (
                     <Button
-                      variant="contained"
-                      color="secondary"
-                      fullWidth
-                      startIcon={<CornerDownLeft size={15} />}
+                      type="primary"
+                      block
+                      icon={<CornerDownLeft size={15} />}
                       onClick={() => {
                         setErrorMsg('');
                         setCondition(asset.condition);
@@ -301,10 +301,10 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                   )}
                   {openRepair && (
                     <Button
-                      variant="contained"
-                      color="success"
-                      fullWidth
-                      startIcon={<CheckCircle size={15} />}
+                      type="primary"
+                      block
+                      style={{ background: '#059669' }}
+                      icon={<CheckCircle size={15} />}
                       onClick={() => {
                         setErrorMsg('');
                         setActiveRepair(openRepair);
@@ -320,14 +320,13 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                       Complete Repair
                     </Button>
                   )}
-                </Stack>
+                </Flex>
 
-                <Stack direction="row" spacing={1}>
+                <Flex gap={8}>
                   <Button
                     size="small"
-                    variant="outlined"
-                    fullWidth
-                    startIcon={<MapPin size={14} />}
+                    block
+                    icon={<MapPin size={14} />}
                     onClick={() => {
                       setErrorMsg('');
                       setDestLocationId(asset.locationId || '');
@@ -339,9 +338,8 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                   {asset.status !== 'UNDER_REPAIR' && (
                     <Button
                       size="small"
-                      variant="outlined"
-                      fullWidth
-                      startIcon={<Wrench size={14} />}
+                      block
+                      icon={<Wrench size={14} />}
                       onClick={() => {
                         setErrorMsg('');
                         setMode('repair');
@@ -352,415 +350,359 @@ export default function AssetDrawer({ assetId, onClose, onNotify }) {
                   )}
                   <Button
                     size="small"
-                    variant="outlined"
-                    color="error"
-                    fullWidth
-                    startIcon={<Trash2 size={14} />}
+                    block
+                    danger
+                    icon={<Trash2 size={14} />}
                     onClick={() => setDisposalConfirmOpen(true)}
                   >
                     Retire / Lost
                   </Button>
-                  {disposalConfirmOpen && (
-                    <Dialog
-                      open={disposalConfirmOpen}
-                      onClose={() => setDisposalConfirmOpen(false)}
-                      fullWidth
-                      maxWidth="sm"
-                    >
-                      <DialogTitle>Confirm Disposal</DialogTitle>
-                      <DialogContent>
-                        <p>Mark asset as RETIRED / LOST?</p>
-                        <p>This will change the status and remove it from active circulation.</p>
-                      </DialogContent>
-                      <DialogActions>
-                        <Button onClick={() => { setMode('dispose'); setDisposalConfirmOpen(false); }}>Yes</Button>
-                        <Button onClick={() => setDisposalConfirmOpen(false)}>No</Button>
-                      </DialogActions>
-                    </Dialog>
-                  )}
-                </Stack>
-              </Stack>
+                </Flex>
+              </Flex>
             )}
 
-            {/* Inline Flows */}
+            <Modal
+              open={disposalConfirmOpen}
+              title="Confirm Disposal"
+              okText="Yes"
+              cancelText="No"
+              onOk={() => {
+                setMode('dispose');
+                setDisposalConfirmOpen(false);
+              }}
+              onCancel={() => setDisposalConfirmOpen(false)}
+            >
+              <p>Mark asset as RETIRED / LOST?</p>
+              <p style={{ color: '#64748B' }}>This will change the status and remove it from active circulation.</p>
+            </Modal>
+
             {mode === 'issue' && (
-              <Paper sx={{ p: 2, bgcolor: '#F8FAFC' }}>
-                <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-                  Issue Equipment & Sign Delivery Note
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField select label="Recipient Employee" value={safeUserValue} onChange={(e) => setTargetUserId(e.target.value)} fullWidth>
-                    {activeUsers.map((u) => (
-                      <MenuItem key={u.id} value={u.id}>
-                        {u.name} ({u.department || u.role})
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField select label="Handover Condition" value={condition} onChange={(e) => setCondition(e.target.value)} fullWidth>
-                    {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => (
-                      <MenuItem key={c} value={c}>
-                        {c}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} fullWidth />
+              <Panel title="Issue Equipment & Sign Delivery Note">
+                <Flex vertical gap={12}>
+                  <Select
+                    value={safeUserValue}
+                    onChange={setTargetUserId}
+                    placeholder="Recipient Employee"
+                    style={{ width: '100%' }}
+                    options={activeUsers.map((u) => ({ value: u.id, label: `${u.name} (${u.department || u.role})` }))}
+                  />
+                  <Select
+                    value={condition}
+                    onChange={setCondition}
+                    style={{ width: '100%' }}
+                    options={CONDITIONS.map((c) => ({ value: c, label: c }))}
+                  />
+                  <Input placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
                   <SignaturePad onChange={setSignatureData} />
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
+                    <Button
+                      type="primary"
+                      block
+                      disabled={issueMutation.isPending || !safeUserValue}
+                      loading={issueMutation.isPending}
+                      onClick={() => issueMutation.mutate({ userId: safeUserValue, condition, notes, signatureData })}
+                    >
+                      {issueMutation.isPending ? 'Issuing...' : signatureData ? 'Issue & Print Receipt' : 'Confirm Issue'}
                     </Button>
-                  <Button
-                    variant="contained"
-                    fullWidth
-                    disabled={issueMutation.isPending || !safeUserValue}
-                    onClick={() => issueMutation.mutate({ userId: safeUserValue, condition, notes, signatureData })}
-                  >
-                    {issueMutation.isPending ? 'Issuing...' : signatureData ? 'Issue & Print Receipt' : 'Confirm Issue'}
-                  </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
             {mode === 'return' && (
-              <Paper sx={{ p: 2, bgcolor: '#F8FAFC' }}>
-                <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-                  Return Equipment to Stock
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField select label="Inspected Condition" value={condition} onChange={(e) => setCondition(e.target.value)} fullWidth>
-                    {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => (
-                      <MenuItem key={c} value={c}>
-                        {c}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField select label="Restock Location" value={safeLocValue} onChange={(e) => setDestLocationId(e.target.value)} fullWidth>
-                    <MenuItem value="">Keep Current Location</MenuItem>
-                    {locations.map((l) => (
-                      <MenuItem key={l.id} value={l.id}>
-                        {l.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField label="Inspection Remarks" value={notes} onChange={(e) => setNotes(e.target.value)} fullWidth />
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
-                    </Button>
+              <Panel title="Return Equipment to Stock">
+                <Flex vertical gap={12}>
+                  <Select
+                    value={condition}
+                    onChange={setCondition}
+                    style={{ width: '100%' }}
+                    options={CONDITIONS.map((c) => ({ value: c, label: c }))}
+                  />
+                  <Select
+                    value={safeLocValue}
+                    onChange={setDestLocationId}
+                    style={{ width: '100%' }}
+                    options={[
+                      { value: '', label: 'Keep Current Location' },
+                      ...locations.map((l) => ({ value: l.id, label: l.name })),
+                    ]}
+                  />
+                  <Input placeholder="Inspection Remarks" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
                     <Button
-                      variant="contained"
-                      fullWidth
+                      type="primary"
+                      block
                       disabled={returnMutation.isPending || !condition}
+                      loading={returnMutation.isPending}
                       onClick={() => returnMutation.mutate({ condition, locationId: safeLocValue || null, notes })}
                     >
                       Confirm Return
                     </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
             {mode === 'transfer' && (
-              <Paper sx={{ p: 2, bgcolor: '#F8FAFC' }}>
-                <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-                  Transfer Site / Floor Location
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField select label="Destination Location" value={safeLocValue} onChange={(e) => setDestLocationId(e.target.value)} fullWidth>
-                    {locations.map((l) => (
-                      <MenuItem key={l.id} value={l.id}>
-                        {l.name} ({l.city || l.code})
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField label="Transfer Reason" value={notes} onChange={(e) => setNotes(e.target.value)} fullWidth />
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
-                    </Button>
+              <Panel title="Transfer Site / Floor Location">
+                <Flex vertical gap={12}>
+                  <Select
+                    value={safeLocValue}
+                    onChange={setDestLocationId}
+                    placeholder="Destination Location"
+                    style={{ width: '100%' }}
+                    options={locations.map((l) => ({ value: l.id, label: `${l.name} (${l.city || l.code})` }))}
+                  />
+                  <Input placeholder="Transfer Reason" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
                     <Button
-                      variant="contained"
-                      fullWidth
+                      type="primary"
+                      block
                       disabled={transferMutation.isPending || !safeLocValue}
+                      loading={transferMutation.isPending}
                       onClick={() => transferMutation.mutate({ locationId: safeLocValue, notes })}
                     >
                       Confirm Move
                     </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
             {mode === 'repair' && (
-              <Paper sx={{ p: 2, bgcolor: '#F8FAFC' }}>
-                <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-                  Send Equipment for Repair
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField
-                    label="Issue / Fault Description"
+              <Panel title="Send Equipment for Repair">
+                <Flex vertical gap={12}>
+                  <Input
+                    placeholder="Issue / Fault Description"
                     value={repairForm.issueDescription}
                     onChange={(e) => setRepairForm({ ...repairForm, issueDescription: e.target.value })}
-                    required
-                    fullWidth
                   />
-                  <TextField
-                    label="Service Vendor"
+                  <Input
+                    placeholder="Service Vendor"
                     value={repairForm.vendor}
                     onChange={(e) => setRepairForm({ ...repairForm, vendor: e.target.value })}
-                    fullWidth
                   />
-                  <Stack direction="row" spacing={1.5}>
-                    <TextField
-                      select
-                      label="Priority"
+                  <Flex gap={12}>
+                    <Select
                       value={repairForm.priority}
-                      onChange={(e) => setRepairForm({ ...repairForm, priority: e.target.value })}
-                      fullWidth
-                    >
-                      {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((p) => (
-                        <MenuItem key={p} value={p}>
-                          {p}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                    <TextField
+                      onChange={(v) => setRepairForm({ ...repairForm, priority: v })}
+                      style={{ flex: 1 }}
+                      options={['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((p) => ({ value: p, label: p }))}
+                    />
+                    <Input
                       type="number"
-                      label="Est. Cost"
+                      placeholder="Est. Cost"
                       value={repairForm.estimatedCost}
                       onChange={(e) => setRepairForm({ ...repairForm, estimatedCost: e.target.value })}
-                      fullWidth
+                      style={{ flex: 1 }}
                     />
-                  </Stack>
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
-                    </Button>
+                  </Flex>
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
                     <Button
-                      variant="contained"
-                      fullWidth
+                      type="primary"
+                      block
                       disabled={repairMutation.isPending || !repairForm.issueDescription}
+                      loading={repairMutation.isPending}
                       onClick={() => repairMutation.mutate(repairForm)}
                     >
                       Open Repair Ticket
                     </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
             {mode === 'completeRepair' && activeRepair && (
-              <Paper sx={{ p: 2, bgcolor: '#F8FAFC' }}>
-                <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-                  Close Repair Ticket
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField
-                    select
-                    label="Outcome"
+              <Panel title="Close Repair Ticket">
+                <Flex vertical gap={12}>
+                  <Select
                     value={completeForm.outcome}
-                    onChange={(e) => setCompleteForm({ ...completeForm, outcome: e.target.value })}
-                    fullWidth
-                  >
-                    <MenuItem value="COMPLETED">Repaired & Working</MenuItem>
-                    <MenuItem value="UNREPAIRABLE">Unrepairable (Write-off)</MenuItem>
-                  </TextField>
-                  <Stack direction="row" spacing={1.5}>
-                    <TextField
+                    onChange={(v) => setCompleteForm({ ...completeForm, outcome: v })}
+                    style={{ width: '100%' }}
+                    options={[
+                      { value: 'COMPLETED', label: 'Repaired & Working' },
+                      { value: 'UNREPAIRABLE', label: 'Unrepairable (Write-off)' },
+                    ]}
+                  />
+                  <Flex gap={12}>
+                    <Input
                       type="number"
-                      label="Final Cost"
+                      placeholder="Final Cost"
                       value={completeForm.actualCost}
                       onChange={(e) => setCompleteForm({ ...completeForm, actualCost: e.target.value })}
-                      fullWidth
+                      style={{ flex: 1 }}
                     />
-                    <TextField
-                      select
-                      label="Condition"
+                    <Select
                       value={completeForm.condition}
-                      onChange={(e) => setCompleteForm({ ...completeForm, condition: e.target.value })}
-                      fullWidth
-                    >
-                      {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => (
-                        <MenuItem key={c} value={c}>
-                          {c}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  </Stack>
-                  <TextField
-                    label="Resolution Notes"
+                      onChange={(v) => setCompleteForm({ ...completeForm, condition: v })}
+                      style={{ flex: 1 }}
+                      options={CONDITIONS.map((c) => ({ value: c, label: c }))}
+                    />
+                  </Flex>
+                  <Input
+                    placeholder="Resolution Notes"
                     value={completeForm.resolutionNotes}
                     onChange={(e) => setCompleteForm({ ...completeForm, resolutionNotes: e.target.value })}
-                    fullWidth
                   />
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
-                    </Button>
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
                     <Button
-                      variant="contained"
-                      color="success"
-                      fullWidth
+                      type="primary"
+                      block
+                      style={{ background: '#059669' }}
                       disabled={completeRepairMutation.isPending}
+                      loading={completeRepairMutation.isPending}
                       onClick={() => completeRepairMutation.mutate({ repairId: activeRepair.id, payload: completeForm })}
                     >
                       Save & Close
                     </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
             {mode === 'dispose' && (
-              <Paper sx={{ p: 2, bgcolor: '#FEF2F2', borderColor: '#FECACA' }}>
-                <Typography variant="subtitle2" color="error.main" sx={{ mb: 1.5 }}>
-                  Retire / Dispose / Mark Lost
-                </Typography>
-                <Stack spacing={1.5}>
-                  <TextField
-                    select
-                    label="Method"
+              <Panel title="Retire / Dispose / Mark Lost" tone="danger">
+                <Flex vertical gap={12}>
+                  <Select
                     value={disposeForm.method}
-                    onChange={(e) => setDisposeForm({ ...disposeForm, method: e.target.value })}
-                    fullWidth
-                  >
-                    <MenuItem value="SCRAP">Scrap</MenuItem>
-                    <MenuItem value="E_WASTE">Certified E-Waste</MenuItem>
-                    <MenuItem value="SOLD">Sold / Auctioned</MenuItem>
-                    <MenuItem value="DONATED">Donated</MenuItem>
-                    <MenuItem value="LOST">Reported Lost / Missing</MenuItem>
-                  </TextField>
-                  <TextField
+                    onChange={(v) => setDisposeForm({ ...disposeForm, method: v })}
+                    style={{ width: '100%' }}
+                    options={[
+                      { value: 'SCRAP', label: 'Scrap' },
+                      { value: 'E_WASTE', label: 'Certified E-Waste' },
+                      { value: 'SOLD', label: 'Sold / Auctioned' },
+                      { value: 'DONATED', label: 'Donated' },
+                      { value: 'LOST', label: 'Reported Lost / Missing' },
+                    ]}
+                  />
+                  <Input
                     type="number"
-                    label="Salvage / Recovery Value"
+                    placeholder="Salvage / Recovery Value"
                     value={disposeForm.salvageValue}
                     onChange={(e) => setDisposeForm({ ...disposeForm, salvageValue: e.target.value })}
-                    fullWidth
                   />
-                  <TextField
-                    label="Reason / Certificate Ref"
+                  <Input
+                    placeholder="Reason / Certificate Ref"
                     value={disposeForm.notes}
                     onChange={(e) => setDisposeForm({ ...disposeForm, notes: e.target.value })}
-                    required
-                    fullWidth
                   />
-                  <Stack direction="row" spacing={1}>
-                    <Button variant="outlined" fullWidth onClick={() => setMode('view')}>
-                      Cancel
-                    </Button>
+                  <Flex gap={8}>
+                    <Button block onClick={() => setMode('view')}>Cancel</Button>
                     <Button
-                      variant="contained"
-                      color="error"
-                      fullWidth
+                      danger
+                      type="primary"
+                      block
                       disabled={!disposeForm.notes || disposeMutation.isPending}
+                      loading={disposeMutation.isPending}
                       onClick={() => disposeMutation.mutate(disposeForm)}
                     >
                       Confirm
                     </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
+                  </Flex>
+                </Flex>
+              </Panel>
             )}
 
-            <Divider />
+            <Divider style={{ margin: 0 }} />
 
-            {/* Financial & Valuation Snapshot */}
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
-              <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
-                <Typography variant="caption" color="text.secondary">Purchase Cost</Typography>
-                <Typography variant="subtitle2">{format(asset.purchasePrice)}</Typography>
-              </Paper>
-              <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
-                <Typography variant="caption" color="text.secondary">Book Value ({asset.category?.depreciationMethod})</Typography>
-                <Typography variant="subtitle2">{format(asset.computedBookValue)}</Typography>
-              </Paper>
-              <Paper sx={{ p: 1.25, bgcolor: '#F8FAFC' }}>
-                <Typography variant="caption" color="text.secondary">Total TCO</Typography>
-                <Typography variant="subtitle2">{format(asset.tco)}</Typography>
-              </Paper>
-            </Box>
+            <Flex gap={8}>
+              {[
+                { label: 'Purchase Cost', value: format(asset.purchasePrice) },
+                { label: `Book Value (${asset.category?.depreciationMethod || '-'})`, value: format(asset.computedBookValue) },
+                { label: 'Total TCO', value: format(asset.tco) },
+              ].map((item) => (
+                <div key={item.label} style={{ flex: 1, minWidth: 0, padding: 10, borderRadius: 8, background: '#F8FAFC' }}>
+                  <Typography.Text type="secondary" style={{ display: 'block', fontSize: 11 }}>{item.label}</Typography.Text>
+                  <Typography.Text strong style={{ display: 'block', fontSize: 13 }}>{item.value}</Typography.Text>
+                </div>
+              ))}
+            </Flex>
 
-            {/* Metadata & QR */}
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+            <Flex gap={16} align="center">
               {qrUrl && (
-                <Box
-                  component="img"
-                  src={qrUrl}
-                  alt="QR"
-                  sx={{ width: 80, height: 80, borderRadius: 2, border: '1px solid #E2E8F0', p: 0.5 }}
-                />
+                <img src={qrUrl} alt="QR" style={{ width: 80, height: 80, borderRadius: 8, border: '1px solid #E2E8F0', padding: 2, flexShrink: 0 }} />
               )}
-              <Box sx={{ display: 'grid', gap: 0.4, flex: 1, minWidth: 0 }}>
-                <Typography variant="body2" noWrap><strong>Holder:</strong> {asset.assignedTo ? asset.assignedTo.name : 'In Stock Pool'}</Typography>
-                <Typography variant="body2" noWrap><strong>Category:</strong> {asset.category?.name || '—'}</Typography>
-                <Typography variant="body2" noWrap><strong>Model:</strong> {[asset.enterpriseModel?.manufacturer, asset.enterpriseModel?.name || asset.model, asset.enterpriseModel?.modelNumber].filter(Boolean).join(' ') || '—'}</Typography>
-                <Typography variant="body2" noWrap><strong>Location:</strong> {asset.location?.name || '—'}</Typography>
-                <Typography variant="body2" noWrap><strong>Serial:</strong> {asset.serialNumber || '—'}</Typography>
-                <Typography variant="body2" noWrap><strong>Vendor:</strong> {asset.vendor || '—'}</Typography>
-              </Box>
-            </Box>
+              <Flex vertical gap={4} style={{ flex: 1, minWidth: 0 }}>
+                {[
+                  ['Holder', asset.assignedTo ? asset.assignedTo.name : 'In Stock Pool'],
+                  ['Category', asset.category?.name || '-'],
+                  ['Model', [asset.enterpriseModel?.manufacturer, asset.enterpriseModel?.name || asset.model, asset.enterpriseModel?.modelNumber].filter(Boolean).join(' ') || '-'],
+                  ['Location', asset.location?.name || '-'],
+                  ['Serial', asset.serialNumber || '-'],
+                  ['Vendor', asset.vendor || '-'],
+                ].map(([label, value]) => (
+                  <Typography.Text key={label} style={{ fontSize: 13, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <strong>{label}:</strong> {value}
+                  </Typography.Text>
+                ))}
+              </Flex>
+            </Flex>
 
             {(asset.repairs || []).length > 0 && (
               <>
-                <Divider />
-                <Box>
-                  <Typography variant="subtitle2" sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Wrench size={14} /> Repair History ({asset.repairs.length} · Spend {format(asset.totalRepairSpend)})
-                  </Typography>
-                  <Stack spacing={1}>
+                <Divider style={{ margin: 0 }} />
+                <div>
+                  <Flex align="center" gap={6} style={{ marginBottom: 8 }}>
+                    <Wrench size={14} />
+                    <Typography.Text strong style={{ fontSize: 13 }}>
+                      Repair History ({asset.repairs.length} · Spend {format(asset.totalRepairSpend)})
+                    </Typography.Text>
+                  </Flex>
+                  <Flex vertical gap={8}>
                     {asset.repairs.map((r) => (
-                      <Box key={r.id} sx={{ p: 1.25, borderRadius: 2, border: '1px solid #E2E8F0', bgcolor: '#FFFFFF' }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700 }}>{r.status} · {r.priority}</Typography>
-                          <Typography variant="caption" color="text.secondary">{format(r.actualCost || r.estimatedCost)}</Typography>
-                        </Box>
-                        <Typography variant="caption" color="text.secondary">{r.issueDescription}</Typography>
-                      </Box>
+                      <div key={r.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #E2E8F0', background: '#FFFFFF' }}>
+                        <Flex justify="space-between">
+                          <Typography.Text strong style={{ fontSize: 12 }}>{r.status} · {r.priority}</Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>{format(r.actualCost || r.estimatedCost)}</Typography.Text>
+                        </Flex>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.issueDescription}</Typography.Text>
+                      </div>
                     ))}
-                  </Stack>
-                </Box>
+                  </Flex>
+                </div>
               </>
             )}
 
-            <Divider />
+            <Divider style={{ margin: 0 }} />
 
-            <Box>
-              <Typography variant="subtitle2" sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
-                <Clock size={14} /> Chain of Custody Timeline
-              </Typography>
+            <div>
+              <Flex align="center" gap={6} style={{ marginBottom: 10 }}>
+                <Clock size={14} />
+                <Typography.Text strong style={{ fontSize: 13 }}>Chain of Custody Timeline</Typography.Text>
+              </Flex>
               {(asset.custodyEvents || []).length === 0 ? (
-                <Typography variant="body2">No custody transfers recorded yet.</Typography>
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>No custody transfers recorded yet.</Typography.Text>
               ) : (
-                <Stack spacing={1}>
+                <Flex vertical gap={8}>
                   {asset.custodyEvents.map((ev) => (
-                    <Box key={ev.id} sx={{ p: 1.25, borderRadius: 2, border: '1px solid #F1F5F9', bgcolor: '#FAFAFA' }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                    <div key={ev.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #F1F5F9', background: '#FAFAFA' }}>
+                      <Flex justify="space-between">
+                        <Typography.Text strong style={{ fontSize: 12 }}>
                           {ev.eventType} {ev.user ? `· ${ev.user.name}` : ''}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        </Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                           {new Date(ev.createdAt).toLocaleDateString('en-IN')}
-                        </Typography>
-                      </Box>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                        </Typography.Text>
+                      </Flex>
+                      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
                         {ev.notes || ev.receiptNumber} · By {ev.performedBy?.name}
-                      </Typography>
+                      </Typography.Text>
                       {ev.eventType === 'ISSUED' && (
-                        <Button
-                          size="small"
-                          sx={{ p: 0, mt: 0.5, fontSize: 11 }}
-                          onClick={() => printDeliveryReceipt(asset, ev)}
-                        >
+                        <Button type="link" size="small" style={{ padding: 0, marginTop: 4, fontSize: 11 }} onClick={() => printDeliveryReceipt(asset, ev)}>
                           Print Delivery Note
                         </Button>
                       )}
-                    </Box>
+                    </div>
                   ))}
-                </Stack>
+                </Flex>
               )}
-            </Box>
-          </Box>
+            </div>
+          </Flex>
         )}
       </Drawer>
 

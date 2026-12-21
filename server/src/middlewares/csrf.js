@@ -29,7 +29,12 @@ function timingSafeEqual(a, b) {
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const EXEMPT_PATHS = new Set(['/api/auth/login']);
+const EXEMPT_PATHS = new Set([
+  '/api/auth/login',
+  '/api/agent/enroll',
+  '/api/agent/heartbeat',
+  '/api/agent/snapshot',
+]);
 
 export function csrfProtect(req, res, next) {
   if (SAFE_METHODS.has(req.method) || EXEMPT_PATHS.has(req.path)) {

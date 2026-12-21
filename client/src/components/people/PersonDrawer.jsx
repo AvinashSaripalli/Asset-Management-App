@@ -1,27 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Drawer,
-  Box,
-  Typography,
-  IconButton,
-  Button,
-  Divider,
-  Chip,
-  Stack,
-  Paper,
-  TextField,
-  MenuItem,
-  Alert,
-  Skeleton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-} from '@mui/material';
-import { X, ShieldCheck, Printer, CornerDownLeft, Clock, ExternalLink, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Alert, Button, Divider, Drawer, Flex, Grid, Input, Modal, Select, Skeleton, Tag, Typography } from 'antd';
+import { ShieldCheck, Printer, CornerDownLeft, Clock, ExternalLink, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
+
+const CONDITIONS = ['NEW', 'GOOD', 'FAIR', 'DAMAGED'];
 
 function printNoDuesCertificate(cert) {
   const win = window.open('', '_blank', 'width=760,height=800');
@@ -51,20 +35,30 @@ function printNoDuesCertificate(cert) {
   setTimeout(() => win.print(), 300);
 }
 
+function SectionTitle({ icon: Icon, children }) {
+  return (
+    <Flex align="center" gap={6} style={{ marginBottom: 10 }}>
+      {Icon && <Icon size={14} />}
+      <Typography.Text strong style={{ fontSize: 13 }}>{children}</Typography.Text>
+    </Flex>
+  );
+}
+
 export default function PersonDrawer({ personId, onClose, onNotify }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-const [exitMode, setExitMode] = useState(false);
-const [condition, setCondition] = useState('GOOD');
-const [remarks, setRemarks] = useState('');
-const [certificate, setCertificate] = useState(null);
-const [errorMsg, setErrorMsg] = useState('');
-const [exitClearanceConfirmOpen, setExitClearanceConfirmOpen] = useState(false);
-const [returnConfirmOpen, setReturnConfirmOpen] = useState(false);
-const [settlingClaimId, setSettlingClaimId] = useState(null);
-const [settleResolution, setSettleResolution] = useState('DEDUCTED_IN_FNF');
-const [settleAmount, setSettleAmount] = useState('');
-const [settleNotes, setSettleNotes] = useState('');
+  const screens = Grid.useBreakpoint();
+  const [exitMode, setExitMode] = useState(false);
+  const [condition, setCondition] = useState('GOOD');
+  const [remarks, setRemarks] = useState('');
+  const [certificate, setCertificate] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [exitClearanceConfirmOpen, setExitClearanceConfirmOpen] = useState(false);
+  const [returnTargetId, setReturnTargetId] = useState(null);
+  const [settlingClaimId, setSettlingClaimId] = useState(null);
+  const [settleResolution, setSettleResolution] = useState('DEDUCTED_IN_FNF');
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleNotes, setSettleNotes] = useState('');
 
   const { data: person, isLoading } = useQuery({
     queryKey: ['person-custody', personId],
@@ -77,6 +71,8 @@ const [settleNotes, setSettleNotes] = useState('');
     setCertificate(null);
     setErrorMsg('');
     setRemarks('');
+    setReturnTargetId(null);
+    setSettlingClaimId(null);
   }, [personId]);
 
   const refresh = () => {
@@ -124,345 +120,344 @@ const [settleNotes, setSettleNotes] = useState('');
   const pendingClaims = (person?.recoveryClaimsHeld || []).filter((c) => c.status === 'PENDING_SETTLEMENT');
 
   return (
-    <Drawer anchor="right" open={Boolean(personId)} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 460 } } }}>
-      <Box sx={{ p: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0' }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" color="secondary.main" sx={{ fontWeight: 700, fontFamily: 'JetBrains Mono, monospace' }}>
-            {person?.employeeId || 'CUSTODIAN'}
-          </Typography>
-          <Typography variant="h6" noWrap>
-            {person?.name || 'Loading...'}
-          </Typography>
-        </Box>
-        <IconButton size="small" onClick={onClose}>
-          <X size={18} />
-        </IconButton>
-      </Box>
+    <>
+      <Drawer
+        open={Boolean(personId)}
+        onClose={onClose}
+        width={screens.sm ? 460 : '100%'}
+        title={
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: '#4F46E5', fontSize: 12, display: 'block' }}>
+              {person?.employeeId || 'CUSTODIAN'}
+            </Typography.Text>
+            <Typography.Text strong style={{ fontSize: 16, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {person?.name || 'Loading...'}
+            </Typography.Text>
+          </div>
+        }
+        styles={{ body: { padding: 20 } }}
+      >
+        {isLoading || !person ? (
+          <Flex vertical gap={16}>
+            <Skeleton.Button active block style={{ height: 45 }} />
+            <Skeleton.Button active block style={{ height: 110 }} />
+          </Flex>
+        ) : (
+          <Flex vertical gap={18}>
+            <Flex justify="space-between" align="flex-start" gap={8}>
+              <div style={{ minWidth: 0 }}>
+                <Typography.Text style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {person.email}
+                </Typography.Text>
+                <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                  {[person.department, person.designation, person.phone].filter(Boolean).join(' · ') || 'Staff'}
+                </Typography.Text>
+              </div>
+              <Tag color={person.status === 'EXITED' ? 'default' : 'success'} bordered>{person.status}</Tag>
+            </Flex>
 
-      {isLoading || !person ? (
-        <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Skeleton variant="rounded" height={45} />
-          <Skeleton variant="rounded" height={110} />
-        </Box>
-      ) : (
-        <Box sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2.25, overflowY: 'auto' }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" noWrap>{person.email}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                {[person.department, person.designation, person.phone].filter(Boolean).join(' · ') || 'Staff'}
-              </Typography>
-            </Box>
-            <Chip
-              size="small"
-              label={person.status}
-              color={person.status === 'EXITED' ? 'default' : 'success'}
-              variant="outlined"
-            />
-          </Box>
+            {errorMsg && <Alert type="error" showIcon message={errorMsg} />}
 
-          {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
+            {certificate && (
+              <Alert
+                type="success"
+                showIcon
+                message={`No-Dues Cleared (${certificate.certificateNumber})`}
+                action={
+                  <Button size="small" icon={<Printer size={14} />} onClick={() => printNoDuesCertificate(certificate)}>
+                    Print Slip
+                  </Button>
+                }
+              />
+            )}
 
-          {certificate && (
-            <Alert
-              severity="success"
-              action={
-                <Button size="small" color="inherit" startIcon={<Printer size={14} />} onClick={() => printNoDuesCertificate(certificate)}>
-                  Print Slip
-                </Button>
-              }
-            >
-              No-Dues Cleared ({certificate.certificateNumber})
-            </Alert>
-          )}
+            {person.status !== 'EXITED' && !exitMode && (
+              <Button danger icon={<ShieldCheck size={16} />} onClick={() => setExitMode(true)}>
+                Process HR Exit Clearance
+              </Button>
+            )}
 
-          {person.status !== 'EXITED' && !exitMode && (
-            <Button variant="outlined" color="error" startIcon={<ShieldCheck size={16} />} onClick={() => setExitMode(true)}>
-              Process HR Exit Clearance
-            </Button>
-          )}
-
-          {exitMode && (
-            <Paper sx={{ p: 2, bgcolor: '#FEF2F2', borderColor: '#FECACA' }}>
-              <Typography variant="subtitle2" color="error.main" sx={{ mb: 1 }}>
-                Exit Clearance Gatekeeper
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-                {person.assignedAssets.length > 0
-                  ? `${person.assignedAssets.length} active asset(s) will be reclaimed back to Available stock upon clearance.`
-                  : 'Zero active hardware held. Ready to issue No-Dues Clearance.'}
-              </Typography>
-              {pendingClaims.length > 0 && (
-                <Alert severity="error" sx={{ mb: 1.5 }}>
-                  Exit clearance is blocked: {pendingClaims.length} unsettled recovery claim(s) must be settled or waived first.
-                </Alert>
-              )}
-              <Stack spacing={1.5}>
-                {person.assignedAssets.length > 0 && (
-                  <TextField select label="Returned Condition" value={condition} onChange={(e) => setCondition(e.target.value)} fullWidth>
-                    {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => (
-                      <MenuItem key={c} value={c}>
-                        {c}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+            {exitMode && (
+              <div style={{ padding: 16, borderRadius: 8, background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                <Typography.Text strong style={{ display: 'block', color: '#B91C1C', marginBottom: 4 }}>
+                  Exit Clearance Gatekeeper
+                </Typography.Text>
+                <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 12 }}>
+                  {person.assignedAssets.length > 0
+                    ? `${person.assignedAssets.length} active asset(s) will be reclaimed back to Available stock upon clearance.`
+                    : 'Zero active hardware held. Ready to issue No-Dues Clearance.'}
+                </Typography.Text>
+                {pendingClaims.length > 0 && (
+                  <Alert
+                    type="error"
+                    showIcon
+                    style={{ marginBottom: 12 }}
+                    message={`Exit clearance is blocked: ${pendingClaims.length} unsettled recovery claim(s) must be settled or waived first.`}
+                  />
                 )}
-                <TextField label="Clearance Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} fullWidth />
-                <Stack direction="row" spacing={1}>
-                  <Button variant="outlined" fullWidth onClick={() => setExitMode(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="contained"
-                    color="error"
-                    fullWidth
-                    disabled={exitMutation.isPending || !condition || pendingClaims.length > 0}
-                    onClick={() => setExitClearanceConfirmOpen(true)}
-                  >
-                    {exitMutation.isPending ? 'Clearing...' : 'Reclaim & Clear Exit'}
-                  </Button>
-                  {exitClearanceConfirmOpen && (
-                    <Dialog
-                      open={exitClearanceConfirmOpen}
-                      onClose={() => setExitClearanceConfirmOpen(false)}
-                      fullWidth
-                      maxWidth="sm"
-                    >
-                      <DialogTitle>Confirm Exit Clearance</DialogTitle>
-                      <DialogContent>
-                        <p>Process HR exit clearance for this employee?</p>
-                        <p>This will reclaim all assigned assets and issue a No-Dues certificate.</p>
-                      </DialogContent>
-                      <DialogActions>
-                        <Button onClick={() => { setExitClearanceConfirmOpen(false); exitMutation.mutate({ reclaimAll: true, condition, remarks }); }}>Yes</Button>
-                        <Button onClick={() => setExitClearanceConfirmOpen(false)}>No</Button>
-                      </DialogActions>
-                    </Dialog>
+                <Flex vertical gap={12}>
+                  {person.assignedAssets.length > 0 && (
+                    <Select
+                      value={condition}
+                      onChange={setCondition}
+                      style={{ width: '100%' }}
+                      options={CONDITIONS.map((c) => ({ value: c, label: c }))}
+                    />
                   )}
-                </Stack>
-              </Stack>
-            </Paper>
-          )}
+                  <Input placeholder="Clearance Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                  <Flex gap={8}>
+                    <Button block onClick={() => setExitMode(false)}>Cancel</Button>
+                    <Button
+                      danger
+                      type="primary"
+                      block
+                      disabled={exitMutation.isPending || !condition || pendingClaims.length > 0}
+                      loading={exitMutation.isPending}
+                      onClick={() => setExitClearanceConfirmOpen(true)}
+                    >
+                      {exitMutation.isPending ? 'Clearing...' : 'Reclaim & Clear Exit'}
+                    </Button>
+                  </Flex>
+                </Flex>
+              </div>
+            )}
 
-          <Divider />
+            <Modal
+              open={exitClearanceConfirmOpen}
+              title="Confirm Exit Clearance"
+              okText="Yes"
+              cancelText="No"
+              onOk={() => {
+                setExitClearanceConfirmOpen(false);
+                exitMutation.mutate({ reclaimAll: true, condition, remarks });
+              }}
+              onCancel={() => setExitClearanceConfirmOpen(false)}
+            >
+              <p>Process HR exit clearance for this employee?</p>
+              <p style={{ color: '#64748B' }}>This will reclaim all assigned assets and issue a No-Dues certificate.</p>
+            </Modal>
 
-          <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1.25 }}>
-              Currently Held Equipment ({person.assignedAssets.length})
-            </Typography>
-            {person.assignedAssets.length === 0 ? (
-              <Typography variant="body2">No company assets assigned.</Typography>
-            ) : (
-              <Stack spacing={1}>
-                {person.assignedAssets.map((a) => (
-                  <Paper key={a.id} sx={{ p: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: 'text.primary' }}>
-                        {a.assetCode} · {a.name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {a.category?.name} · Condition: {a.condition}
-                      </Typography>
-                    </Box>
-                    <Stack direction="row" spacing={0.5} flexShrink={0}>
-                      <IconButton
-                        size="small"
-                        title="Open Asset Details"
-                        onClick={() => {
-                          onClose();
-                          navigate(`/assets?inspect=${a.id}`);
-                        }}
-                      >
-                        <ExternalLink size={14} />
-                      </IconButton>
-                         <Button
+            <Modal
+              open={Boolean(returnTargetId)}
+              title="Confirm Return"
+              okText="Yes"
+              cancelText="No"
+              confirmLoading={returnSingle.isPending}
+              onOk={() => {
+                const id = returnTargetId;
+                setReturnTargetId(null);
+                returnSingle.mutate(id);
+              }}
+              onCancel={() => setReturnTargetId(null)}
+            >
+              <p>Return this asset to IT stock?</p>
+            </Modal>
+
+            <Divider style={{ margin: 0 }} />
+
+            <div>
+              <SectionTitle>Currently Held Equipment ({person.assignedAssets.length})</SectionTitle>
+              {person.assignedAssets.length === 0 ? (
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>No company assets assigned.</Typography.Text>
+              ) : (
+                <Flex vertical gap={8}>
+                  {person.assignedAssets.map((a) => (
+                    <Flex
+                      key={a.id}
+                      justify="space-between"
+                      align="center"
+                      gap={8}
+                      style={{ padding: 12, borderRadius: 8, border: '1px solid #E2E8F0' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <Typography.Text strong style={{ display: 'block', fontSize: 13 }}>
+                          {a.assetCode} · {a.name}
+                        </Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {a.category?.name} · Condition: {a.condition}
+                        </Typography.Text>
+                      </div>
+                      <Flex gap={4} style={{ flexShrink: 0 }}>
+                        <Button
+                          type="text"
                           size="small"
-                          variant="outlined"
-                          startIcon={<CornerDownLeft size={13} />}
+                          title="Open Asset Details"
+                          icon={<ExternalLink size={14} />}
+                          onClick={() => {
+                            onClose();
+                            navigate(`/assets?inspect=${a.id}`);
+                          }}
+                        />
+                        <Button
+                          size="small"
+                          icon={<CornerDownLeft size={13} />}
                           disabled={returnSingle.isPending || !condition}
-                          onClick={() => setReturnConfirmOpen(true)}
+                          onClick={() => setReturnTargetId(a.id)}
                         >
                           Return
                         </Button>
-                        {returnConfirmOpen && (
-                          <Dialog
-                            open={returnConfirmOpen}
-                            onClose={() => setReturnConfirmOpen(false)}
-                            fullWidth
-                            maxWidth="sm"
-                          >
-                            <DialogTitle>Confirm Return</DialogTitle>
-                            <DialogContent>
-                              <p>Return this asset to IT stock?</p>
-                            </DialogContent>
-                            <DialogActions>
-                              <Button onClick={() => { setReturnConfirmOpen(false); returnSingle.mutate(a.id); }}>Yes</Button>
-                              <Button onClick={() => setReturnConfirmOpen(false)}>No</Button>
-                            </DialogActions>
-                          </Dialog>
-                        )}
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
-            )}
-          </Box>
+                      </Flex>
+                    </Flex>
+                  ))}
+                </Flex>
+              )}
+            </div>
 
-          {(person.recoveryClaimsHeld || []).length > 0 && (
-            <>
-              <Divider />
-              <Box>
-                <Typography variant="subtitle2" sx={{ mb: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <AlertTriangle size={14} color="#D97706" /> Recovery & Shortage Claims ({person.recoveryClaimsHeld.length})
-                </Typography>
-                <Stack spacing={1}>
-                  {person.recoveryClaimsHeld.map((claim) => {
-                    const isPending = claim.status === 'PENDING_SETTLEMENT';
-                    const isSettling = settlingClaimId === claim.id;
-                    return (
-                      <Paper key={claim.id} sx={{ p: 1.5, borderColor: isPending ? '#FCD34D' : '#E2E8F0', bgcolor: isPending ? '#FFFBEB' : '#FAFAFA' }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                            {claim.claimType.replaceAll('_', ' ')} · {claim.asset?.assetCode}
-                          </Typography>
-                          <Chip
-                            size="small"
-                            label={claim.status.replaceAll('_', ' ')}
-                            color={isPending ? 'warning' : claim.status === 'WAIVED' ? 'default' : 'success'}
-                            variant="outlined"
-                          />
-                        </Box>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                          {claim.asset?.name} · Estimated ₹{Number(claim.estimatedAmount || 0).toLocaleString('en-IN')}
-                        </Typography>
-                        {claim.missingItems?.length > 0 && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                            Missing: {claim.missingItems.join(', ')}
-                          </Typography>
-                        )}
-                        {claim.notes && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                            {claim.notes}
-                          </Typography>
-                        )}
-                        {!isPending && (
-                          <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, color: 'success.dark' }}>
-                            <CheckCircle2 size={12} /> Settled ₹{Number(claim.settledAmount || 0).toLocaleString('en-IN')}
-                            {claim.settledBy ? ` by ${claim.settledBy.name}` : ''}
-                            {claim.settlementNotes ? ` · ${claim.settlementNotes}` : ''}
-                          </Typography>
-                        )}
-                        {isPending && !isSettling && (
-                          <Box sx={{ mt: 1 }}>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="warning"
-                              onClick={() => {
-                                setSettlingClaimId(claim.id);
-                                setSettleResolution('DEDUCTED_IN_FNF');
-                                setSettleAmount(String(claim.estimatedAmount ?? 0));
-                                setSettleNotes('');
-                              }}
-                            >
-                              Settle Claim
-                            </Button>
-                          </Box>
-                        )}
-                        {isPending && isSettling && (
-                          <Stack spacing={1} sx={{ mt: 1.25 }}>
-                            <TextField
-                              select
-                              size="small"
-                              label="Resolution"
-                              value={settleResolution}
-                              onChange={(e) => setSettleResolution(e.target.value)}
-                              fullWidth
-                            >
-                              <MenuItem value="DEDUCTED_IN_FNF">Deducted in FnF</MenuItem>
-                              <MenuItem value="PAID_REPLACED">Paid / Replaced</MenuItem>
-                              <MenuItem value="WAIVED">Waived</MenuItem>
-                            </TextField>
-                            {settleResolution !== 'WAIVED' && (
-                              <TextField
-                                size="small"
-                                type="number"
-                                label="Settled Amount (₹)"
-                                value={settleAmount}
-                                onChange={(e) => setSettleAmount(e.target.value)}
-                                fullWidth
-                              />
-                            )}
-                            <TextField
-                              size="small"
-                              label="Settlement Notes"
-                              value={settleNotes}
-                              onChange={(e) => setSettleNotes(e.target.value)}
-                              fullWidth
-                            />
-                            <Stack direction="row" spacing={1}>
-                              <Button size="small" variant="outlined" fullWidth onClick={() => setSettlingClaimId(null)}>
-                                Cancel
-                              </Button>
+            {(person.recoveryClaimsHeld || []).length > 0 && (
+              <>
+                <Divider style={{ margin: 0 }} />
+                <div>
+                  <SectionTitle icon={AlertTriangle}>Recovery & Shortage Claims ({person.recoveryClaimsHeld.length})</SectionTitle>
+                  <Flex vertical gap={8}>
+                    {person.recoveryClaimsHeld.map((claim) => {
+                      const isPending = claim.status === 'PENDING_SETTLEMENT';
+                      const isSettling = settlingClaimId === claim.id;
+                      return (
+                        <div
+                          key={claim.id}
+                          style={{
+                            padding: 12,
+                            borderRadius: 8,
+                            border: `1px solid ${isPending ? '#FCD34D' : '#E2E8F0'}`,
+                            background: isPending ? '#FFFBEB' : '#FAFAFA',
+                          }}
+                        >
+                          <Flex justify="space-between" align="center" gap={8} style={{ marginBottom: 4 }}>
+                            <Typography.Text strong style={{ fontSize: 12 }}>
+                              {claim.claimType.replaceAll('_', ' ')} · {claim.asset?.assetCode}
+                            </Typography.Text>
+                            <Tag color={isPending ? 'warning' : claim.status === 'WAIVED' ? 'default' : 'success'} bordered>
+                              {claim.status.replaceAll('_', ' ')}
+                            </Tag>
+                          </Flex>
+                          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                            {claim.asset?.name} · Estimated ₹{Number(claim.estimatedAmount || 0).toLocaleString('en-IN')}
+                          </Typography.Text>
+                          {claim.missingItems?.length > 0 && (
+                            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                              Missing: {claim.missingItems.join(', ')}
+                            </Typography.Text>
+                          )}
+                          {claim.notes && (
+                            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
+                              {claim.notes}
+                            </Typography.Text>
+                          )}
+                          {!isPending && (
+                            <Flex align="center" gap={4} style={{ marginTop: 4, color: '#059669' }}>
+                              <CheckCircle2 size={12} />
+                              <Typography.Text style={{ fontSize: 12, color: '#059669' }}>
+                                Settled ₹{Number(claim.settledAmount || 0).toLocaleString('en-IN')}
+                                {claim.settledBy ? ` by ${claim.settledBy.name}` : ''}
+                                {claim.settlementNotes ? ` · ${claim.settlementNotes}` : ''}
+                              </Typography.Text>
+                            </Flex>
+                          )}
+                          {isPending && !isSettling && (
+                            <div style={{ marginTop: 8 }}>
                               <Button
                                 size="small"
-                                variant="contained"
-                                color="warning"
-                                fullWidth
-                                disabled={settleClaimMutation.isPending}
-                                onClick={() =>
-                                  settleClaimMutation.mutate({
-                                    claimId: claim.id,
-                                    payload: {
-                                      resolution: settleResolution,
-                                      settledAmount: settleResolution === 'WAIVED' ? 0 : Number(settleAmount || 0),
-                                      settlementNotes: settleNotes.trim() || null,
-                                    },
-                                  })
-                                }
+                                style={{ borderColor: '#D97706', color: '#D97706' }}
+                                onClick={() => {
+                                  setSettlingClaimId(claim.id);
+                                  setSettleResolution('DEDUCTED_IN_FNF');
+                                  setSettleAmount(String(claim.estimatedAmount ?? 0));
+                                  setSettleNotes('');
+                                }}
                               >
-                                {settleClaimMutation.isPending ? 'Saving...' : 'Confirm'}
+                                Settle Claim
                               </Button>
-                            </Stack>
-                          </Stack>
-                        )}
-                      </Paper>
-                    );
-                  })}
-                </Stack>
-              </Box>
-            </>
-          )}
+                            </div>
+                          )}
+                          {isPending && isSettling && (
+                            <Flex vertical gap={8} style={{ marginTop: 10 }}>
+                              <Select
+                                size="small"
+                                value={settleResolution}
+                                onChange={setSettleResolution}
+                                style={{ width: '100%' }}
+                                options={[
+                                  { value: 'DEDUCTED_IN_FNF', label: 'Deducted in FnF' },
+                                  { value: 'PAID_REPLACED', label: 'Paid / Replaced' },
+                                  { value: 'WAIVED', label: 'Waived' },
+                                ]}
+                              />
+                              {settleResolution !== 'WAIVED' && (
+                                <Input
+                                  size="small"
+                                  type="number"
+                                  placeholder="Settled Amount (₹)"
+                                  value={settleAmount}
+                                  onChange={(e) => setSettleAmount(e.target.value)}
+                                />
+                              )}
+                              <Input
+                                size="small"
+                                placeholder="Settlement Notes"
+                                value={settleNotes}
+                                onChange={(e) => setSettleNotes(e.target.value)}
+                              />
+                              <Flex gap={8}>
+                                <Button size="small" block onClick={() => setSettlingClaimId(null)}>Cancel</Button>
+                                <Button
+                                  size="small"
+                                  type="primary"
+                                  block
+                                  style={{ background: '#D97706' }}
+                                  disabled={settleClaimMutation.isPending}
+                                  loading={settleClaimMutation.isPending}
+                                  onClick={() =>
+                                    settleClaimMutation.mutate({
+                                      claimId: claim.id,
+                                      payload: {
+                                        resolution: settleResolution,
+                                        settledAmount: settleResolution === 'WAIVED' ? 0 : Number(settleAmount || 0),
+                                        settlementNotes: settleNotes.trim() || null,
+                                      },
+                                    })
+                                  }
+                                >
+                                  {settleClaimMutation.isPending ? 'Saving...' : 'Confirm'}
+                                </Button>
+                              </Flex>
+                            </Flex>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </Flex>
+                </div>
+              </>
+            )}
 
-          {(person.custodyHeld || []).length > 0 && (
-            <>
-              <Divider />
-              <Box>
-                <Typography variant="subtitle2" sx={{ mb: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Clock size={14} /> Custody History
-                </Typography>
-                <Stack spacing={1}>
-                  {person.custodyHeld.map((ev) => (
-                    <Box key={ev.id} sx={{ p: 1.25, borderRadius: 2, border: '1px solid #F1F5F9', bgcolor: '#FAFAFA' }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                          {ev.eventType} · {ev.asset?.assetCode}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {new Date(ev.createdAt).toLocaleDateString('en-IN')}
-                        </Typography>
-                      </Box>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                        {ev.asset?.name} · By {ev.performedBy?.name}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Stack>
-              </Box>
-            </>
-          )}
-        </Box>
-      )}
-    </Drawer>
+            {(person.custodyHeld || []).length > 0 && (
+              <>
+                <Divider style={{ margin: 0 }} />
+                <div>
+                  <SectionTitle icon={Clock}>Custody History</SectionTitle>
+                  <Flex vertical gap={8}>
+                    {person.custodyHeld.map((ev) => (
+                      <div key={ev.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #F1F5F9', background: '#FAFAFA' }}>
+                        <Flex justify="space-between">
+                          <Typography.Text strong style={{ fontSize: 12 }}>
+                            {ev.eventType} · {ev.asset?.assetCode}
+                          </Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {new Date(ev.createdAt).toLocaleDateString('en-IN')}
+                          </Typography.Text>
+                        </Flex>
+                        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                          {ev.asset?.name} · By {ev.performedBy?.name}
+                        </Typography.Text>
+                      </div>
+                    ))}
+                  </Flex>
+                </div>
+              </>
+            )}
+          </Flex>
+        )}
+      </Drawer>
+    </>
   );
 }

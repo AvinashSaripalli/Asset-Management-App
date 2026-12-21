@@ -181,6 +181,11 @@ enum RecoveryClaimStatus {
   WAIVED
 }
 
+enum AgentDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
 model Organization {
   id         String   @id @default(uuid())
   name       String
@@ -221,6 +226,12 @@ model Organization {
   vendorContracts   VendorContract[]
   softwareLicenses  SoftwareLicense[]
   licenseAssignments LicenseAssignment[]
+  agentEnrollmentTokens AgentEnrollmentToken[]
+  agentDevices      AgentDevice[]
+  deviceSnapshots   DeviceSnapshot[]
+  notifications     Notification[]
+  discoveredSoftware DiscoveredSoftware[]
+  prohibitedSoftware ProhibitedSoftware[]
 }
 
 model Session {
@@ -292,6 +303,8 @@ model User {
   loansIssued             AssetLoan[]        @relation("AssetLoanIssuer")
   loansReturned           AssetLoan[]        @relation("AssetLoanReturner")
   licenseAssignments      LicenseAssignment[]
+  agentEnrollmentTokensCreated AgentEnrollmentToken[] @relation("AgentEnrollmentCreator")
+  notifications           Notification[]
 
   @@unique([organizationId, employeeId])
   @@index([organizationId])
@@ -537,6 +550,7 @@ model Asset {
   transferOrders   TransferOrder[]
   loans            AssetLoan[]
   licenseAssignments LicenseAssignment[]
+  agentDevice      AgentDevice?
 
   @@unique([organizationId, assetCode])
   @@unique([organizationId, tagNumber])
@@ -947,4 +961,115 @@ model LicenseAssignment {
 
   @@index([organizationId, licenseId])
   @@index([userId])
+}
+
+model AgentEnrollmentToken {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String?
+  tokenHash      String       @unique
+  createdById    String?
+  createdBy      User?        @relation("AgentEnrollmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  usedByDeviceId String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, expiresAt])
+}
+
+model AgentDevice {
+  id               String            @id @default(uuid())
+  organizationId   String
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assetId          String?           @unique
+  asset            Asset?            @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  deviceKeyHash    String            @unique
+  hostname         String?
+  domain           String?
+  serialNumber     String?
+  smbiosUuid       String?
+  manufacturer     String?
+  model            String?
+  osName           String?
+  osVersion        String?
+  architecture     String?
+  agentVersion     String?
+  lastIp           String?
+  lastUser         String?
+  status           AgentDeviceStatus @default(ACTIVE)
+  enrolledAt       DateTime          @default(now())
+  lastSeenAt       DateTime?
+  lastSnapshotAt   DateTime?
+
+  snapshots          DeviceSnapshot[]
+  discoveredSoftware DiscoveredSoftware[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, hostname])
+  @@unique([organizationId, serialNumber])
+  @@unique([organizationId, smbiosUuid])
+}
+
+model DeviceSnapshot {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deviceId       String
+  device         AgentDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  collectedAt    DateTime     @default(now())
+  schemaVersion  Int          @default(1)
+  payload        Json
+  hash           String
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, deviceId, collectedAt])
+  @@unique([deviceId, hash])
+}
+
+model DiscoveredSoftware {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deviceId       String
+  device         AgentDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  name           String
+  publisher      String?
+  version        String?
+  installDate    String?
+  lastSeenAt     DateTime     @default(now())
+
+  @@unique([deviceId, name])
+  @@index([organizationId, name])
+}
+
+model ProhibitedSoftware {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  namePattern    String
+  reason         String?
+  severity       String       @default("HIGH")
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, namePattern])
+  @@index([organizationId])
+}
+
+model Notification {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           String       @default("INFO")
+  title          String
+  message        String
+  link           String?
+  read           Boolean      @default(false)
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, userId, read, createdAt])
 }

@@ -98,31 +98,31 @@ const READ_ENDPOINTS = [
 
 const ROLE_MATRIX = [
   {
-    email: 'admin@example.com',
+    email: 'avinashs@knadvisors.pro',
     password: 'Admin@123',
     allow: READ_ENDPOINTS.map((endpoint) => endpoint.path),
     deny: [],
   },
   {
-    email: 'it@example.com',
+    email: 'itsupport@knadvisors.pro',
     password: 'It@12345',
     allow: READ_ENDPOINTS.map((endpoint) => endpoint.path),
     deny: [],
   },
   {
-    email: 'hr@example.com',
+    email: 'avinashsaripalli2000@gmail.com',
     password: 'Hr@12345',
     allow: ['/dashboard', '/assets?limit=5', '/categories', '/locations', '/users', '/reports/register'],
     deny: ['/audit-logs', '/floor-audits/locations'],
   },
   {
-    email: 'finance@example.com',
+    email: 'princeavinash2000@gmail.com',
     password: 'Finance@123',
     allow: ['/dashboard', '/assets?limit=5', '/categories', '/locations', '/audit-logs', '/reports/register'],
     deny: ['/users', '/floor-audits/locations'],
   },
   {
-    email: 'manager@example.com',
+    email: 'sathishm@knadvisors.pro',
     password: 'Manager@123',
     allow: READ_ENDPOINTS.map((endpoint) => endpoint.path),
     deny: [],
@@ -140,10 +140,10 @@ async function main() {
     sessions[role.email] = { session, user, role };
   }
 
-  const admin = sessions['admin@example.com'];
-  const finance = sessions['finance@example.com'];
-  const hr = sessions['hr@example.com'];
-  const it = sessions['it@example.com'];
+  const admin = sessions['avinashs@knadvisors.pro'];
+  const finance = sessions['princeavinash2000@gmail.com'];
+  const hr = sessions['avinashsaripalli2000@gmail.com'];
+  const it = sessions['itsupport@knadvisors.pro'];
 
   for (const role of ROLE_MATRIX) {
     const { session } = sessions[role.email];

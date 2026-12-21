@@ -1,25 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  Grid2 as Grid,
-  Chip,
-  Stack,
-  Button,
-  TextField,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  InputAdornment,
-} from '@mui/material';
+import { Button, Card, Col, Flex, Input, Row, Segmented, Table, Tag, Typography } from 'antd';
 import { Download, Printer, Search } from 'lucide-react';
 import api from '../services/api';
-import StatusChip from '../components/common/StatusChip';
+import StatusChip from '../components/ui/StatusChip';
+import { PageHeader, Section, StatCard } from '../components/ui';
 import { useMoney } from '../hooks/useMoney';
 
 const REPORT_TYPES = [
@@ -83,23 +68,16 @@ function renderCellValue(col, row, format) {
   if (col.key === 'status') return <StatusChip status={val} />;
   if (col.key === 'coverageStatus') {
     const color = val === 'Expired' ? 'error' : val === 'Expiring Soon' ? 'warning' : 'success';
-    return <Chip size="small" label={val} color={color} variant="outlined" />;
+    return <Tag color={color} bordered>{val}</Tag>;
   }
   if (col.key === 'flag') {
-    return (
-      <Chip
-        size="small"
-        label={val}
-        color={val === 'Replace Recommended' ? 'error' : 'success'}
-        variant="outlined"
-      />
-    );
+    return <Tag color={val === 'Replace Recommended' ? 'error' : 'success'} bordered>{val}</Tag>;
   }
   if (col.key === 'daysLeft') {
     const d = Number(val);
     return d < 0 ? `Expired (${Math.abs(d)}d ago)` : `${d} days`;
   }
-  return String(val ?? '—');
+  return String(val ?? '-');
 }
 
 export default function ReportsPage() {
@@ -133,121 +111,84 @@ export default function ReportsPage() {
     link.click();
   };
 
+  const columns = cols.map((c) => ({
+    title: c.label,
+    dataIndex: c.key,
+    key: c.key,
+    render: (_, row) => renderCellValue(c, row, format),
+    onCell: () => {
+      if (c.key === 'assetCode') {
+        return { style: { fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, whiteSpace: 'nowrap' } };
+      }
+      if (c.money || c.key === 'warrantyEnd' || c.key === 'disposedAt') {
+        return { style: { whiteSpace: 'nowrap' } };
+      }
+      return {};
+    },
+  }));
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Box>
-          <Typography variant="h4">Reports & Financial Valuation</Typography>
-          <Typography variant="body2">Audit-ready register, depreciation, repair spend, warranty, and disposal reports</Typography>
-        </Box>
-        <Stack direction="row" spacing={1.5} className="no-print">
-          <Button variant="outlined" startIcon={<Printer size={15} />} onClick={() => window.print()}>
-            Print
-          </Button>
-          <Button variant="contained" startIcon={<Download size={15} />} disabled={filteredRows.length === 0} onClick={exportCsv}>
-            Export CSV
-          </Button>
-        </Stack>
-      </Box>
+    <Flex vertical gap={20}>
+      <PageHeader
+        eyebrow="Analytics"
+        title="Reports & Financial Valuation"
+        subtitle="Audit-ready register, depreciation, repair spend, warranty, and disposal reports."
+        actions={
+          <Flex gap={12} className="no-print">
+            <Button icon={<Printer size={15} />} onClick={() => window.print()}>
+              Print
+            </Button>
+            <Button type="primary" icon={<Download size={15} />} disabled={filteredRows.length === 0} onClick={exportCsv}>
+              Export CSV
+            </Button>
+          </Flex>
+        }
+      />
 
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap className="no-print">
-        {REPORT_TYPES.map((r) => (
-          <Chip
-            key={r.id}
-            label={r.label}
-            clickable
-            onClick={() => {
-              setType(r.id);
-              setSearch('');
-            }}
-            color={type === r.id ? 'primary' : 'default'}
-            variant={type === r.id ? 'filled' : 'outlined'}
-          />
-        ))}
-      </Stack>
+      <Flex gap={8} wrap="wrap" className="no-print" style={{ maxWidth: '100%', overflowX: 'auto', paddingBottom: 4 }}>
+        <Segmented
+          options={REPORT_TYPES.map((r) => ({ label: r.label, value: r.id }))}
+          value={type}
+          onChange={(value) => {
+            setType(value);
+            setSearch('');
+          }}
+        />
+      </Flex>
 
-      <Grid container spacing={2}>
+      <Row gutter={[16, 16]}>
         {(data?.summary || []).map((card) => (
-          <Grid size={{ xs: 12, sm: 6, md: 3 }} key={card.label}>
-            <Card>
-              <CardContent sx={{ p: 2 }}>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {card.label}
-                </Typography>
-                <Typography variant="h5" sx={{ mt: 0.5 }}>
-                  {card.isCurrency ? format(card.value) : card.value}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
+          <Col xs={24} sm={12} md={6} key={card.label}>
+            <StatCard label={card.label} value={card.isCurrency ? format(card.value) : String(card.value ?? '-')} />
+          </Col>
         ))}
-      </Grid>
+      </Row>
 
-      <Card sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, gap: 2, flexWrap: 'wrap' }}>
-          <Typography variant="h6">{data?.title || 'Report'}</Typography>
-          <TextField
+      <Section flush style={{ overflow: 'hidden' }}>
+        <Flex justify="space-between" align="center" gap={16} wrap="wrap" style={{ padding: '16px 18px', borderBottom: '1px solid #EEF1F6' }}>
+          <Typography.Title level={5} style={{ margin: 0 }}>{data?.title || 'Report'}</Typography.Title>
+          <Input
             className="no-print"
+            allowClear
             placeholder="Filter report rows..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ minWidth: { xs: '100%', sm: 260 } }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search size={15} color="#64748B" />
-                </InputAdornment>
-              ),
-            }}
+            prefix={<Search size={15} color="#64748B" />}
+            style={{ width: '100%', maxWidth: 300 }}
           />
-        </Box>
+        </Flex>
 
-        <Box sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                {cols.map((c) => (
-                  <TableCell key={c.key} sx={{ whiteSpace: 'nowrap' }}>{c.label}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={cols.length} align="center" sx={{ py: 4 }}>
-                    Generating report...
-                  </TableCell>
-                </TableRow>
-              ) : filteredRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={cols.length} align="center" sx={{ py: 4 }}>
-                    No records match this report.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredRows.map((row) => (
-                  <TableRow key={row.id} hover>
-                    {cols.map((c) => (
-                      <TableCell
-                        key={c.key}
-                        sx={
-                          c.key === 'assetCode'
-                            ? { fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, whiteSpace: 'nowrap' }
-                            : c.money || c.key === 'warrantyEnd' || c.key === 'disposedAt'
-                              ? { whiteSpace: 'nowrap' }
-                              : undefined
-                        }
-                      >
-                        {renderCellValue(c, row, format)}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Box>
-      </Card>
-    </Box>
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={isLoading}
+          dataSource={filteredRows}
+          columns={columns}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: isLoading ? 'Generating report...' : 'No records match this report.' }}
+          pagination={{ pageSize: 20, showSizeChanger: true, style: { padding: '0 16px 12px' } }}
+        />
+      </Section>
+    </Flex>
   );
 }

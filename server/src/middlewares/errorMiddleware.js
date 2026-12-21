@@ -15,7 +15,31 @@ function uniqueFieldMessage(target) {
   return 'A record with these details already exists.';
 }
 
+const DB_DOWN_CODES = new Set(['P1000', 'P1001', 'P1002', 'P1003', 'P1008', 'P1010', 'P1017']);
+
+function isDatabaseUnavailable(err) {
+  if (!err) return false;
+  if (err.name === 'PrismaClientInitializationError') return true;
+  if (typeof err.code === 'string' && DB_DOWN_CODES.has(err.code)) return true;
+  const message = String(err.message || '').toLowerCase();
+  return (
+    message.includes("can't reach database server") ||
+    message.includes('database server is not available') ||
+    message.includes('connection refused') ||
+    message.includes('econnrefused') ||
+    message.includes('timed out fetching a new connection')
+  );
+}
+
 export const errorHandler = (err, req, res, _next) => {
+  if (isDatabaseUnavailable(err)) {
+    console.error(`[${req.id || 'no-request-id'}] Database unavailable:`, err.message);
+    return res.status(503).json({
+      message: 'Database is unavailable. Please try again in a moment.',
+      ...(req.id ? { requestId: req.id } : {}),
+    });
+  }
+
   if (err instanceof ZodError) {
     return res.status(400).json({
       message: 'Validation failed',

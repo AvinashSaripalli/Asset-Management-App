@@ -23,6 +23,8 @@ export const PERMISSIONS = Object.freeze({
   APPROVAL_DECIDE: 'approval:decide',
   APPROVAL_POLICY_MANAGE: 'approval-policy:manage',
   PROCUREMENT_RECEIVE: 'procurement:receive',
+  DEVICE_READ: 'device:read',
+  DEVICE_MANAGE: 'device:manage',
 });
 
 export function can(user, permission) {

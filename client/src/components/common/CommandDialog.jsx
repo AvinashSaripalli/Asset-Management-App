@@ -1,17 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Dialog,
-  Box,
-  TextField,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Typography,
-  Chip,
-  InputAdornment,
-} from '@mui/material';
+import { Flex, Input, Modal, Tag, Typography } from 'antd';
 import { Search, Box as BoxIcon, Users, LayoutDashboard, ShieldCheck, Settings, Plus, ScanBarcode, BarChart3 } from 'lucide-react';
 import api from '../../services/api';
 
@@ -25,6 +14,26 @@ const QUICK_NAV = [
   { label: 'Audit Trail', sub: 'Immutable event history', path: '/audit-log', icon: ShieldCheck },
   { label: 'System Settings', sub: 'Categories & site locations', path: '/settings', icon: Settings },
 ];
+
+function ResultRow({ icon: Icon, title, sub, color = '#475569', onClick }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <Flex
+      align="center"
+      gap={12}
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', background: hover ? '#F1F5F9' : 'transparent' }}
+    >
+      <Icon size={18} color={color} />
+      <div style={{ minWidth: 0 }}>
+        <Typography.Text strong style={{ display: 'block', fontSize: 14 }}>{title}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{sub}</Typography.Text>
+      </div>
+    </Flex>
+  );
+}
 
 export default function CommandDialog({ open, onClose }) {
   const [query, setQuery] = useState('');
@@ -64,75 +73,61 @@ export default function CommandDialog({ open, onClose }) {
   };
 
   return (
-    <Dialog
+    <Modal
       open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="sm"
-      sx={{ '& .MuiDialog-container': { alignItems: 'flex-start', pt: { xs: 4, sm: 10 } } }}
-      PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden', m: 2 } }}
+      onCancel={onClose}
+      title={null}
+      footer={null}
+      closable={false}
+      width={560}
+      style={{ top: 60 }}
+      styles={{ body: { padding: 0 } }}
     >
-      <Box sx={{ p: 1.5, borderBottom: '1px solid #E2E8F0' }}>
-        <TextField
+      <div style={{ padding: 12, borderBottom: '1px solid #E2E8F0' }}>
+        <Input
           autoFocus
-          fullWidth
+          size="large"
+          variant="borderless"
           placeholder="Search asset codes, serials, employees, or pages..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Search size={18} color="#64748B" />
-              </InputAdornment>
-            ),
-            endAdornment: <Chip label="ESC" size="small" variant="outlined" />,
-          }}
-          sx={{ '& fieldset': { border: 'none' } }}
+          prefix={<Search size={18} color="#64748B" />}
+          suffix={<Tag bordered>ESC</Tag>}
         />
-      </Box>
+      </div>
 
-      <List sx={{ maxHeight: 380, overflowY: 'auto', p: 1 }}>
+      <div style={{ maxHeight: 380, overflowY: 'auto', padding: 8 }}>
         {assets.length > 0 && (
           <>
-            <Typography variant="caption" sx={{ px: 2, py: 0.5, display: 'block', color: 'text.secondary', fontWeight: 700 }}>
+            <Typography.Text type="secondary" strong style={{ display: 'block', padding: '4px 10px', fontSize: 11 }}>
               MATCHING ASSETS
-            </Typography>
+            </Typography.Text>
             {assets.map((asset) => (
-              <ListItemButton key={asset.id} onClick={() => go(`/assets?inspect=${asset.id}`)} sx={{ borderRadius: 2 }}>
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  <BoxIcon size={18} color="#4F46E5" />
-                </ListItemIcon>
-                <ListItemText
-                  primary={`${asset.assetCode} · ${asset.name}`}
-                  secondary={asset.assignedTo ? `Held by ${asset.assignedTo.name}` : 'In Stock'}
-                  primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
-                  secondaryTypographyProps={{ fontSize: 12 }}
-                />
-              </ListItemButton>
+              <ResultRow
+                key={asset.id}
+                icon={BoxIcon}
+                color="#4F46E5"
+                title={`${asset.assetCode} · ${asset.name}`}
+                sub={asset.assignedTo ? `Held by ${asset.assignedTo.name}` : 'In Stock'}
+                onClick={() => go(`/assets?inspect=${asset.id}`)}
+              />
             ))}
           </>
         )}
 
-        <Typography variant="caption" sx={{ px: 2, py: 0.5, mt: 0.5, display: 'block', color: 'text.secondary', fontWeight: 700 }}>
+        <Typography.Text type="secondary" strong style={{ display: 'block', padding: '8px 10px 4px', fontSize: 11 }}>
           NAVIGATION & QUICK ACTIONS
-        </Typography>
-        {filteredNav.map((item) => {
-          const Icon = item.icon;
-          return (
-            <ListItemButton key={item.path} onClick={() => go(item.path)} sx={{ borderRadius: 2 }}>
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <Icon size={18} color="#475569" />
-              </ListItemIcon>
-              <ListItemText
-                primary={item.label}
-                secondary={item.sub}
-                primaryTypographyProps={{ fontWeight: 500, fontSize: 14 }}
-                secondaryTypographyProps={{ fontSize: 12 }}
-              />
-            </ListItemButton>
-          );
-        })}
-      </List>
-    </Dialog>
+        </Typography.Text>
+        {filteredNav.map((item) => (
+          <ResultRow
+            key={item.path}
+            icon={item.icon}
+            title={item.label}
+            sub={item.sub}
+            onClick={() => go(item.path)}
+          />
+        ))}
+      </div>
+    </Modal>
   );
 }

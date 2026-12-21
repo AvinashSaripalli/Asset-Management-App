@@ -1,23 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Box,
-  Typography,
-  Card,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Chip,
-  TextField,
-  Stack,
-  InputAdornment,
-  Button,
-  Alert,
-} from '@mui/material';
+import { Alert, Button, Flex, Input, Segmented, Table, Tag } from 'antd';
 import { Search, ShieldCheck } from 'lucide-react';
 import api from '../services/api';
+import { PageHeader, Section } from '../components/ui';
 
 const ENTITY_FILTERS = [
   { id: '', label: 'All Events' },
@@ -63,102 +49,87 @@ export default function AuditLogPage() {
     );
   });
 
+  const columns = [
+    {
+      title: 'Timestamp',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      render: (v) => (
+        <span style={{ whiteSpace: 'nowrap', fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
+          {new Date(v).toLocaleString('en-IN')}
+        </span>
+      ),
+    },
+    {
+      title: 'Action',
+      dataIndex: 'action',
+      key: 'action',
+      render: (v) => <Tag bordered>{v}</Tag>,
+    },
+    {
+      title: 'Actor',
+      key: 'actor',
+      render: (_, log) => <span style={{ whiteSpace: 'nowrap' }}>{log.actor?.name || 'System'}</span>,
+    },
+    { title: 'Summary', dataIndex: 'summary', key: 'summary' },
+  ];
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
-        <Box>
-          <Typography variant="h4">Audit Trail</Typography>
-          <Typography variant="body2">Tamper-evident chronological record of custody, repairs, audits, and logins</Typography>
-        </Box>
-        <Button
-          variant="outlined"
-          startIcon={<ShieldCheck size={16} />}
-          onClick={verifyIntegrity}
-          disabled={verifying}
-        >
-          {verifying ? 'Verifying...' : 'Verify Integrity'}
-        </Button>
-      </Box>
+    <Flex vertical gap={20}>
+      <PageHeader
+        eyebrow="Compliance"
+        title="Audit Trail"
+        subtitle="Tamper-evident chronological record of custody, repairs, audits, and logins."
+        actions={
+          <Button icon={<ShieldCheck size={16} />} onClick={verifyIntegrity} disabled={verifying} loading={verifying}>
+            {verifying ? 'Verifying...' : 'Verify Integrity'}
+          </Button>
+        }
+      />
 
       {verification && (
-        <Alert severity={verification.valid ? 'success' : 'error'}>
-          {verification.valid
-            ? `Hash chain verified across ${verification.checked} chained event(s).`
-            : `Integrity check failed: ${verification.problems.length} problem(s) across ${verification.checked} event(s).`}
-        </Alert>
+        <Alert
+          type={verification.valid ? 'success' : 'error'}
+          showIcon
+          message={
+            verification.valid
+              ? `Hash chain verified across ${verification.checked} chained event(s).`
+              : `Integrity check failed: ${verification.problems.length} problem(s) across ${verification.checked} event(s).`
+          }
+        />
       )}
-      {verifyError && <Alert severity="error">{verifyError}</Alert>}
+      {verifyError && <Alert type="error" showIcon message={verifyError} />}
 
-      <Card sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2 }}>
-          <TextField
+      <Section flush style={{ overflow: 'hidden' }}>
+        <Flex justify="space-between" align="center" gap={16} wrap="wrap" style={{ padding: '16px 18px', borderBottom: '1px solid #EEF1F6' }}>
+          <Input
+            allowClear
             placeholder="Filter by action, user, or summary..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ minWidth: { xs: '100%', sm: 300 } }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search size={15} color="#64748B" />
-                </InputAdornment>
-              ),
-            }}
+            prefix={<Search size={15} color="#64748B" />}
+            style={{ width: '100%', maxWidth: 340 }}
           />
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            {ENTITY_FILTERS.map((f) => (
-              <Chip
-                key={f.label}
-                label={f.label}
-                clickable
-                onClick={() => setEntityFilter(f.id)}
-                color={entityFilter === f.id ? 'primary' : 'default'}
-                variant={entityFilter === f.id ? 'filled' : 'outlined'}
-              />
-            ))}
-          </Stack>
-        </Box>
+          <div style={{ maxWidth: '100%', minWidth: 0, overflowX: 'auto' }}>
+            <Segmented
+              options={ENTITY_FILTERS.map((f) => ({ label: f.label, value: f.id }))}
+              value={entityFilter}
+              onChange={setEntityFilter}
+            />
+          </div>
+        </Flex>
 
-        <Box sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Timestamp</TableCell>
-                <TableCell>Action</TableCell>
-                <TableCell>Actor</TableCell>
-                <TableCell>Summary</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                    Loading audit logs...
-                  </TableCell>
-                </TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                    No matching audit events found.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filtered.map((log) => (
-                  <TableRow key={log.id} hover>
-                    <TableCell sx={{ whiteSpace: 'nowrap', fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
-                      {new Date(log.createdAt).toLocaleString('en-IN')}
-                    </TableCell>
-                    <TableCell>
-                      <Chip size="small" label={log.action} variant="outlined" />
-                    </TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{log.actor?.name || 'System'}</TableCell>
-                    <TableCell>{log.summary}</TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Box>
-      </Card>
-    </Box>
+        <Table
+          rowKey="id"
+          size="middle"
+          loading={isLoading}
+          dataSource={filtered}
+          columns={columns}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'No matching audit events found.' }}
+          pagination={{ pageSize: 20, showSizeChanger: true, style: { padding: '0 16px 12px' } }}
+        />
+      </Section>
+    </Flex>
   );
 }

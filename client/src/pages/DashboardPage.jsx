@@ -1,22 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Grid2 as Grid,
-  Button,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-  Chip,
-  Skeleton,
-  LinearProgress,
-  Stack,
-  Alert,
-} from '@mui/material';
+import { Alert, Button, Flex, List, Progress, Row, Col, Skeleton, Tag, Typography } from 'antd';
 import {
   Box as BoxIcon,
   Users,
@@ -27,386 +11,389 @@ import {
   Inbox,
   ScanBarcode,
   Plus,
+  Monitor,
 } from 'lucide-react';
 import api from '../services/api';
-import StatusChip from '../components/common/StatusChip';
+import { Section, StatCard, StatusChip } from '../components/ui';
+import { fmtDate, fmtDateTime } from '../utils/format';
 import { useMoney } from '../hooks/useMoney';
 import { useAuth } from '../context/AuthContext';
 import { PERMISSIONS, can } from '../permissions';
+
+function SectionTitle({ icon: Icon, children }) {
+  return (
+    <Flex align="center" gap={6}>
+      <Icon size={18} />
+      <Typography.Text strong style={{ fontSize: 15 }}>
+        {children}
+      </Typography.Text>
+    </Flex>
+  );
+}
+
+function ListEmpty({ children }) {
+  return (
+    <Typography.Text type="secondary" style={{ display: 'block', padding: '24px 0', textAlign: 'center' }}>
+      {children}
+    </Typography.Text>
+  );
+}
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { format } = useMoney();
   const { user, activeOrg } = useAuth();
-  const { data, isLoading } = useQuery({
+  const dashboardQ = useQuery({
     queryKey: ['dashboard'],
     queryFn: async () => (await api.get('/dashboard')).data,
   });
-
   const { data: pendingApprovals = 0 } = useQuery({
     queryKey: ['approvals', 'pending-count'],
     queryFn: async () => (await api.get('/approvals/pending-count')).data.count,
     enabled: can(user, PERMISSIONS.APPROVAL_READ),
   });
+  const devicesQ = useQuery({
+    queryKey: ['agent-devices'],
+    queryFn: async () => (await api.get('/agent-admin/devices')).data,
+    enabled: can(user, PERMISSIONS.DEVICE_READ),
+  });
 
-  if (isLoading) {
+  if (dashboardQ.isLoading) {
     return (
-      <Box sx={{ display: 'grid', gap: 2 }}>
-        <Skeleton variant="rounded" height={88} />
-        <Skeleton variant="rounded" height={120} />
-        <Skeleton variant="rounded" height={260} />
-      </Box>
+      <Flex vertical gap={16}>
+        <Skeleton active paragraph={{ rows: 1 }} />
+        <Row gutter={[12, 12]}>
+          {[0, 1, 2, 3].map((i) => (
+            <Col xs={24} sm={12} lg={6} key={i}>
+              <Skeleton.Button active block style={{ height: 88 }} />
+            </Col>
+          ))}
+        </Row>
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </Flex>
     );
   }
+  if (dashboardQ.isError) {
+    return <Alert type="error" showIcon message={dashboardQ.error?.response?.data?.message || dashboardQ.error.message} />;
+  }
 
-  const m = data?.metrics || {};
+  const data = dashboardQ.data || {};
+  const m = data.metrics || {};
   const totalAssets = Number(m.totalAssets || 0);
   const availableAssets = Number(m.availableAssets || 0);
   const assignedAssets = Number(m.assignedAssets || 0);
   const underRepairAssets = Number(m.underRepairAssets || 0);
+  const lostAssets = Number(data.statusCounts?.LOST || 0);
   const utilizationPct = totalAssets > 0 ? Math.round((assignedAssets / totalAssets) * 100) : 0;
 
-  const cards = [
-    {
-      label: 'Total Assets',
-      value: totalAssets,
-      sub: `${format(m.totalBookValue)} book value`,
-      icon: BoxIcon,
-      tint: '#EEF2FF',
-      iconColor: '#4F46E5',
-      onClick: () => navigate('/assets'),
-    },
-    {
-      label: 'Available in Stock',
-      value: availableAssets,
-      sub: 'Ready for assignment',
-      icon: CheckCircle2,
-      tint: '#ECFDF5',
-      iconColor: '#059669',
-      onClick: () => navigate('/assets'),
-    },
-    {
-      label: 'Issued to Staff',
-      value: assignedAssets,
-      sub: `${utilizationPct}% fleet utilization · ${m.totalUsers || 0} staff`,
-      icon: Users,
-      tint: '#F0F9FF',
-      iconColor: '#0284C7',
-      onClick: () => navigate('/people'),
-    },
-    {
-      label: 'Under Repair',
-      value: underRepairAssets,
-      sub: 'Pending vendor / IT check',
-      icon: AlertTriangle,
-      tint: '#FFFBEB',
-      iconColor: '#D97706',
-      onClick: () => navigate('/assets'),
-    },
-  ];
+  const devices = devicesQ.data?.items || [];
+  const activeDevices = devices.filter((d) => d.status === 'ACTIVE').length;
+  const staleDevices = devices.filter((d) => d.status === 'ACTIVE' && d.lastSeenAt && Date.now() - new Date(d.lastSeenAt).getTime() > 48 * 3600 * 1000).length;
+
+  const statusTones = {
+    AVAILABLE: '#10B981',
+    ASSIGNED: '#4F46E5',
+    IN_REPAIR: '#F59E0B',
+    UNDER_MAINTENANCE: '#F59E0B',
+    LOST: '#EF4444',
+    RETIRED: '#94A3B8',
+    DISPOSED: '#64748B',
+  };
+  const statusEntries = Object.entries(data.statusCounts || {})
+    .map(([key, value]) => [key, Number(value) || 0])
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const statusTotal = statusEntries.reduce((sum, [, value]) => sum + value, 0);
 
   const now = Date.now();
+  const firstName = user?.name?.split(' ')[0] || 'there';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const heroStats = [
+    can(user, PERMISSIONS.APPROVAL_READ) && { label: 'Pending approvals', value: pendingApprovals },
+    { label: 'Needs attention', value: underRepairAssets + lostAssets },
+    can(user, PERMISSIONS.DEVICE_READ) && { label: 'Devices online', value: activeDevices },
+  ].filter(Boolean);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Box>
-          <Typography variant="h4">Workspace Overview</Typography>
-          <Typography variant="body2">
-            {activeOrg?.name || 'Enterprise Workspace'} · Live custody, lifecycle approvals, and audit readiness
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
-          {can(user, PERMISSIONS.FLOOR_AUDIT_RUN) && (
-            <Button variant="outlined" startIcon={<ScanBarcode size={16} />} onClick={() => navigate('/audits')}>
-              Floor Audit
-            </Button>
+    <Flex vertical gap={20}>
+      <div
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          borderRadius: 22,
+          padding: 'clamp(22px, 3.4vw, 30px)',
+          color: '#fff',
+          background: 'linear-gradient(120deg, #1E1B4B 0%, #4F46E5 52%, #7C3AED 100%)',
+          boxShadow: '0 26px 55px -20px rgba(79, 70, 229, 0.6)',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            backgroundImage:
+              'radial-gradient(620px 260px at 88% -30%, rgba(255,255,255,0.24), transparent 62%), radial-gradient(520px 240px at -5% 125%, rgba(14,165,233,0.38), transparent 62%)',
+          }}
+        />
+        <div style={{ position: 'absolute', right: -60, top: -80, width: 260, height: 260, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.16)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', right: 40, top: -30, width: 130, height: 130, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.12)', pointerEvents: 'none' }} />
+
+        <div style={{ position: 'relative' }}>
+          <Flex justify="space-between" align="flex-start" gap={18} wrap>
+            <div style={{ minWidth: 240 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.72)' }}>
+                {dateLabel}
+              </div>
+              <div style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: 800, letterSpacing: '-0.03em', marginTop: 8, lineHeight: 1.15 }}>
+                Good {greeting}, {firstName}
+              </div>
+              <div style={{ marginTop: 8, fontSize: 13.5, color: 'rgba(255,255,255,0.78)', fontWeight: 500 }}>
+                {activeOrg?.name || 'Enterprise Workspace'} · Live custody, approvals and audit readiness
+              </div>
+            </div>
+            <Flex gap={8} wrap>
+              {can(user, PERMISSIONS.FLOOR_AUDIT_RUN) && (
+                <Button
+                  icon={<ScanBarcode size={16} />}
+                  onClick={() => navigate('/audits')}
+                  style={{ background: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', color: '#fff', backdropFilter: 'blur(4px)' }}
+                >
+                  Floor Audit
+                </Button>
+              )}
+              {can(user, PERMISSIONS.PEOPLE_READ) && (
+                <Button
+                  icon={<Users size={16} />}
+                  onClick={() => navigate('/people')}
+                  style={{ background: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', color: '#fff', backdropFilter: 'blur(4px)' }}
+                >
+                  People
+                </Button>
+              )}
+              {can(user, PERMISSIONS.ASSET_CREATE) && (
+                <Button
+                  icon={<Plus size={16} />}
+                  onClick={() => navigate('/assets?new=1')}
+                  style={{ background: '#FFFFFF', borderColor: '#FFFFFF', color: '#4338CA', fontWeight: 700, boxShadow: '0 10px 22px rgba(15,23,42,0.22)' }}
+                >
+                  Register Asset
+                </Button>
+              )}
+            </Flex>
+          </Flex>
+
+          {heroStats.length > 0 && (
+            <Flex gap={28} wrap style={{ marginTop: 26 }}>
+              {heroStats.map((stat, index) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    paddingLeft: index === 0 ? 0 : 28,
+                    borderLeft: index === 0 ? 'none' : '1px solid rgba(255,255,255,0.18)',
+                  }}
+                >
+                  <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{stat.value}</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.68)', marginTop: 6 }}>
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
+            </Flex>
           )}
-          {can(user, PERMISSIONS.PEOPLE_READ) && (
-            <Button variant="outlined" startIcon={<Users size={16} />} onClick={() => navigate('/people')}>
-              People
-            </Button>
-          )}
-          {can(user, PERMISSIONS.ASSET_CREATE) && (
-            <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => navigate('/assets?new=1')}>
-              Register Asset
-            </Button>
-          )}
-        </Box>
-      </Box>
+        </div>
+      </div>
 
       {pendingApprovals > 0 && can(user, PERMISSIONS.APPROVAL_READ) && (
         <Alert
-          severity="info"
+          type="info"
+          showIcon
           icon={<Inbox size={18} />}
-          sx={{ border: '1px solid #BAE6FD', bgcolor: '#F0F9FF' }}
+          message={
+            <span>
+              <strong>{pendingApprovals} workflow request(s)</strong> awaiting your approval or physical inspection.
+            </span>
+          }
           action={
-            <Button size="small" variant="contained" color="secondary" onClick={() => navigate('/approvals')}>
+            <Button size="small" type="primary" onClick={() => navigate('/approvals')}>
               Review ({pendingApprovals})
             </Button>
           }
-        >
-          <strong>{pendingApprovals} workflow request(s)</strong> awaiting your approval or physical inspection.
-        </Alert>
+        />
       )}
 
-      <Grid container spacing={2.5}>
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={card.label}>
-              <Card
-                onClick={card.onClick}
-                sx={{
-                  cursor: 'pointer',
-                  '&:hover': { borderColor: '#CBD5E1', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)' },
-                }}
-              >
-                <CardContent sx={{ p: 2.5 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      {card.label}
-                    </Typography>
-                    <Box
-                      sx={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 2,
-                        bgcolor: card.tint,
-                        color: card.iconColor,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Icon size={18} />
-                    </Box>
-                  </Box>
-                  <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', mb: 0.5 }}>
-                    {card.value}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {card.sub}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          );
-        })}
-      </Grid>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} sm={12} lg={6}>
+          <StatCard icon={BoxIcon} label="Total Assets" value={String(totalAssets)} sub={`${format(m.totalBookValue)} book value`} />
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <StatCard icon={CheckCircle2} label="Available in Stock" value={String(availableAssets)} sub="Ready for assignment" color="#059669" />
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <StatCard icon={Users} label="Issued to Staff" value={String(assignedAssets)} sub={`${utilizationPct}% utilization • ${m.totalUsers || 0} staff`} color="#0891B2" />
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <StatCard icon={AlertTriangle} label="Needs attention" value={String(underRepairAssets + lostAssets)} sub={`${underRepairAssets} in repair • ${lostAssets} missing`} color="#D97706" />
+        </Col>
+      </Row>
 
-      <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, md: 7 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                <Box>
-                  <Typography variant="h6">Fleet Utilization</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Active custody vs. available stock pool
-                  </Typography>
-                </Box>
-                <Chip
-                  size="small"
-                  label={`${utilizationPct}% Deployed`}
-                  sx={{ bgcolor: '#EEF2FF', color: '#3730A3', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
-                />
-              </Box>
-              <LinearProgress
-                variant="determinate"
-                value={utilizationPct}
-                color="secondary"
-                sx={{ height: 8, borderRadius: 4, bgcolor: '#F1F5F9', mb: 1.5 }}
-              />
-              <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
-                <Typography variant="caption" color="text.secondary">
-                  Issued: <strong>{assignedAssets}</strong>
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  In Stock: <strong>{availableAssets}</strong>
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Under Repair: <strong>{underRepairAssets}</strong>
-                </Typography>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: 1.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                <Box>
-                  <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <ShieldCheck size={18} color="#059669" /> Governance & Security
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    SHA-256 chained audit log · Segregation of duties active
-                  </Typography>
-                </Box>
-                <Chip
-                  size="small"
-                  label={user?.mfaEnabled ? 'MFA Active' : 'MFA Recommended'}
-                  color={user?.mfaEnabled ? 'success' : 'warning'}
-                  variant="outlined"
-                />
-              </Box>
-              <Stack direction="row" spacing={1}>
-                {can(user, PERMISSIONS.AUDIT_LOG_READ) && (
-                  <Button size="small" variant="outlined" onClick={() => navigate('/audit-log')}>
-                    Audit Trail
-                  </Button>
-                )}
-                <Button size="small" variant="outlined" onClick={() => navigate('/account/security')}>
-                  Account Security
-                </Button>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={16}>
+          <Section title="Fleet Utilization">
+            <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>Active custody vs. available stock pool</Typography.Text>
+              <Tag color="purple" style={{ fontWeight: 700 }}>{utilizationPct}% Deployed</Tag>
+            </Flex>
+            <Progress percent={utilizationPct} showInfo={false} strokeColor="#6366F1" trailColor="#F1F5F9" strokeWidth={8} />
+            <Flex gap={24} wrap="wrap" style={{ marginTop: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>Issued: <strong>{assignedAssets}</strong></Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>In Stock: <strong>{availableAssets}</strong></Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>Under Repair: <strong>{underRepairAssets}</strong></Typography.Text>
+            </Flex>
 
-      <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                <Typography variant="h6">Warranties Expiring Within 30 Days</Typography>
-                <Button size="small" endIcon={<ArrowRight size={14} />} onClick={() => navigate('/reports')}>
-                  Report
-                </Button>
-              </Box>
-              <List disablePadding>
-                {(data?.expiringWarranties || []).length === 0 ? (
-                  <Typography variant="body2" sx={{ py: 3, textAlign: 'center' }}>
-                    No upcoming warranty expirations.
-                  </Typography>
-                ) : (
-                  data.expiringWarranties.map((a) => {
-                    const daysLeft = Math.ceil((new Date(a.warrantyEnd).getTime() - now) / 86400000);
-                    return (
-                      <ListItemButton
-                        key={a.id}
-                        divider
-                        sx={{ borderRadius: 1.5, px: 1 }}
-                        onClick={() => navigate(`/assets?inspect=${a.id}`)}
-                      >
-                        <ListItemText
-                          primary={`${a.assetCode} — ${a.name}`}
-                          secondary={`Expires: ${new Date(a.warrantyEnd).toLocaleDateString('en-IN')}`}
-                          primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
-                        />
-                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                          <Chip
-                            size="small"
-                            label={daysLeft < 0 ? 'Expired' : `${daysLeft}d left`}
-                            color={daysLeft < 0 ? 'error' : 'warning'}
-                            variant="outlined"
-                          />
-                          <StatusChip status={a.status} />
-                        </Box>
-                      </ListItemButton>
-                    );
-                  })
-                )}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
+            {statusEntries.length > 0 && (
+              <>
+                <div style={{ marginTop: 20, marginBottom: 8, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#94A3B8' }}>
+                  Current status mix
+                </div>
+                <Flex gap={2} style={{ height: 10, borderRadius: 999, overflow: 'hidden', background: '#F1F5F9' }}>
+                  {statusEntries.map(([key, value]) => (
+                    <div
+                      key={key}
+                      title={`${key.replaceAll('_', ' ')}: ${value}`}
+                      style={{ width: `${(value / statusTotal) * 100}%`, background: statusTones[key] || '#C7D2FE' }}
+                    />
+                  ))}
+                </Flex>
+                <Flex gap={16} wrap="wrap" style={{ marginTop: 10 }}>
+                  {statusEntries.map(([key, value]) => (
+                    <Flex key={key} align="center" gap={6}>
+                      <span style={{ width: 8, height: 8, borderRadius: 999, background: statusTones[key] || '#C7D2FE' }} />
+                      <Typography.Text style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600, textTransform: 'capitalize' }}>
+                        {key.replaceAll('_', ' ').toLowerCase()} <strong style={{ color: '#1E293B' }}>{value}</strong>
+                      </Typography.Text>
+                    </Flex>
+                  ))}
+                </Flex>
+              </>
+            )}
+          </Section>
+        </Col>
 
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                <Typography variant="h6">Recent Audit Activity</Typography>
-                <Button size="small" endIcon={<ArrowRight size={14} />} onClick={() => navigate('/audit-log')}>
-                  Full Log
-                </Button>
-              </Box>
-              <List disablePadding>
-                {(data?.recentAudits || []).length === 0 ? (
-                  <Typography variant="body2" sx={{ py: 3, textAlign: 'center' }}>
-                    No recent activity recorded.
-                  </Typography>
-                ) : (
-                  data.recentAudits.map((log) => (
-                    <ListItem key={log.id} disableGutters divider>
-                      <ListItemText
-                        primary={log.summary}
-                        secondary={`${log.actor?.name || 'System'} · ${new Date(log.createdAt).toLocaleString('en-IN')}`}
-                        primaryTypographyProps={{ fontWeight: 500, fontSize: 13 }}
-                        secondaryTypographyProps={{ fontSize: 12 }}
-                      />
-                    </ListItem>
-                  ))
-                )}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
+        <Col xs={24} lg={8}>
+          <Section title={<SectionTitle icon={ShieldCheck}>Governance</SectionTitle>}>
+            <Flex vertical gap={10}>
+              <Tag color={user?.mfaEnabled ? 'success' : 'warning'} style={{ alignSelf: 'flex-start' }}>
+                {user?.mfaEnabled ? 'MFA Active' : 'MFA Recommended'}
+              </Tag>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                SHA-256 chained audit log • Segregation of duties active
+              </Typography.Text>
+              <Flex gap={8}>
+                {can(user, PERMISSIONS.AUDIT_LOG_READ) && <Button size="small" onClick={() => navigate('/audit-log')}>Audit Trail</Button>}
+                <Button size="small" onClick={() => navigate('/account/security')}>Account Security</Button>
+              </Flex>
+            </Flex>
+          </Section>
+        </Col>
+      </Row>
 
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                <Typography variant="h6">Overdue Work Orders</Typography>
-                <Button size="small" endIcon={<ArrowRight size={14} />} onClick={() => navigate('/work-orders')}>
-                  Work Orders
-                </Button>
-              </Box>
-              <List disablePadding>
-                {(data?.overdueWorkOrders || []).length === 0 ? (
-                  <Typography variant="body2" sx={{ py: 3, textAlign: 'center' }}>
-                    No overdue work orders.
-                  </Typography>
-                ) : (
-                  data.overdueWorkOrders.map((wo) => (
-                    <ListItemButton key={wo.id} divider sx={{ borderRadius: 1.5, px: 1 }} onClick={() => navigate('/work-orders')}>
-                      <ListItemText
-                        primary={`${wo.asset?.assetCode || ''} - ${wo.title}`}
-                        secondary={`Due: ${wo.dueDate ? new Date(wo.dueDate).toLocaleDateString('en-IN') : '-'}`}
-                        primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
-                      />
-                      <Chip size="small" label={wo.priority || wo.status} color="error" variant="outlined" />
-                    </ListItemButton>
-                  ))
-                )}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
+      {can(user, PERMISSIONS.DEVICE_READ) && (
+        <Section
+          title={<SectionTitle icon={Monitor}>Device fleet</SectionTitle>}
+          action={<Button size="small" onClick={() => navigate('/devices')}>Devices <ArrowRight size={14} /></Button>}
+        >
+          <Flex gap={28} wrap="wrap" style={{ marginBottom: 4 }}>
+            <Typography.Text>Enrolled: <strong>{devices.length}</strong></Typography.Text>
+            <Typography.Text>Active: <strong>{activeDevices}</strong></Typography.Text>
+            <Typography.Text type={staleDevices ? 'warning' : 'secondary'}>Stale (&gt;48h): <strong>{staleDevices}</strong></Typography.Text>
+          </Flex>
+          {staleDevices > 0 && (
+            <Alert type="warning" showIcon style={{ marginTop: 8 }} message={`${staleDevices} device(s) haven't reported in over 48 hours - check they are online or the agent is running.`} />
+          )}
+        </Section>
+      )}
 
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                <Typography variant="h6">PM Plans Due (30 Days)</Typography>
-                <Button size="small" endIcon={<ArrowRight size={14} />} onClick={() => navigate('/work-orders')}>
-                  Plans
-                </Button>
-              </Box>
-              <List disablePadding>
-                {(data?.dueMaintenancePlans || []).length === 0 ? (
-                  <Typography variant="body2" sx={{ py: 3, textAlign: 'center' }}>
-                    No maintenance plans due soon.
-                  </Typography>
-                ) : (
-                  data.dueMaintenancePlans.map((p) => (
-                    <ListItemButton key={p.id} divider sx={{ borderRadius: 1.5, px: 1 }} onClick={() => navigate('/work-orders')}>
-                      <ListItemText
-                        primary={`${p.asset?.assetCode || ''} - ${p.name}`}
-                        secondary={`Next due: ${new Date(p.nextDueAt).toLocaleDateString('en-IN')} / every ${p.frequencyDays}d`}
-                        primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
-                      />
-                      <Chip size="small" label="Due" color="warning" variant="outlined" />
-                    </ListItemButton>
-                  ))
-                )}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <Section title="Warranties Expiring Within 30 Days" action={<Button size="small" onClick={() => navigate('/reports')}>Report <ArrowRight size={14} /></Button>}>
+            <List
+              dataSource={data.expiringWarranties || []}
+              locale={{ emptyText: <ListEmpty>No upcoming warranty expirations.</ListEmpty> }}
+              renderItem={(a) => {
+                const daysLeft = Math.ceil((new Date(a.warrantyEnd).getTime() - now) / 86400000);
+                return (
+                  <List.Item style={{ cursor: 'pointer' }} onClick={() => navigate(`/assets?inspect=${a.id}`)}>
+                    <List.Item.Meta
+                      title={<span style={{ fontWeight: 600, fontSize: 14 }}>{a.assetCode} - {a.name}</span>}
+                      description={`Expires: ${fmtDate(a.warrantyEnd)}`}
+                    />
+                    <Flex gap={8} align="center">
+                      <Tag color={daysLeft < 0 ? 'error' : 'warning'} bordered>{daysLeft < 0 ? 'Expired' : `${daysLeft}d left`}</Tag>
+                      <StatusChip status={a.status} />
+                    </Flex>
+                  </List.Item>
+                );
+              }}
+            />
+          </Section>
+        </Col>
+
+        <Col xs={24} lg={12}>
+          <Section title="Overdue Work Orders" action={<Button size="small" onClick={() => navigate('/work-orders')}>Work Orders <ArrowRight size={14} /></Button>}>
+            <List
+              dataSource={data.overdueWorkOrders || []}
+              locale={{ emptyText: <ListEmpty>No overdue work orders.</ListEmpty> }}
+              renderItem={(wo) => (
+                <List.Item style={{ cursor: 'pointer' }} onClick={() => navigate('/work-orders')}>
+                  <List.Item.Meta
+                    title={<span style={{ fontWeight: 600, fontSize: 14 }}>{wo.asset?.assetCode || ''} - {wo.title}</span>}
+                    description={`Due: ${fmtDate(wo.dueDate)}`}
+                  />
+                  <Tag color="error" bordered>{wo.priority || wo.status}</Tag>
+                </List.Item>
+              )}
+            />
+          </Section>
+        </Col>
+
+        <Col xs={24} lg={12}>
+          <Section title="PM Plans Due (30 Days)" action={<Button size="small" onClick={() => navigate('/work-orders')}>Plans <ArrowRight size={14} /></Button>}>
+            <List
+              dataSource={data.dueMaintenancePlans || []}
+              locale={{ emptyText: <ListEmpty>No maintenance plans due soon.</ListEmpty> }}
+              renderItem={(p) => (
+                <List.Item style={{ cursor: 'pointer' }} onClick={() => navigate('/work-orders')}>
+                  <List.Item.Meta
+                    title={<span style={{ fontWeight: 600, fontSize: 14 }}>{p.asset?.assetCode || ''} - {p.name}</span>}
+                    description={`Next due: ${fmtDate(p.nextDueAt)} • every ${p.frequencyDays}d`}
+                  />
+                  <Tag color="warning" bordered>Due</Tag>
+                </List.Item>
+              )}
+            />
+          </Section>
+        </Col>
+
+        <Col xs={24} lg={12}>
+          <Section title="Recent Activity" action={<Button size="small" onClick={() => navigate('/audit-log')}>Full Log <ArrowRight size={14} /></Button>}>
+            <List
+              dataSource={data.recentAudits || []}
+              locale={{ emptyText: <ListEmpty>No recent activity recorded.</ListEmpty> }}
+              renderItem={(log) => (
+                <List.Item>
+                  <List.Item.Meta
+                    title={<span style={{ fontWeight: 500, fontSize: 13 }}>{log.summary}</span>}
+                    description={<span style={{ fontSize: 12 }}>{log.actor?.name || 'System'} • {fmtDateTime(log.createdAt)}</span>}
+                  />
+                </List.Item>
+              )}
+            />
+          </Section>
+        </Col>
+      </Row>
+    </Flex>
   );
 }

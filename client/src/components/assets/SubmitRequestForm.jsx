@@ -1,19 +1,5 @@
 import React from 'react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  MenuItem,
-  Box,
-  Alert,
-  Autocomplete,
-  FormControlLabel,
-  Checkbox,
-  Typography,
-} from '@mui/material';
+import { Alert, Button, Checkbox, Flex, Input, Modal, Select, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
@@ -34,6 +20,22 @@ const AMOUNT_LABELS = {
 };
 
 const CONDITIONS = ['NEW', 'GOOD', 'FAIR', 'DAMAGED'];
+
+function Field({ label, hint, error, children }) {
+  return (
+    <div>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+        {label}
+      </Typography.Text>
+      {children}
+      {(error || hint) && (
+        <Typography.Text type={error ? 'danger' : 'secondary'} style={{ display: 'block', fontSize: 11, marginTop: 4 }}>
+          {error || hint}
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
 
 export default function SubmitRequestForm({ open, onClose, onNotify }) {
   const { user } = useAuth();
@@ -171,41 +173,41 @@ export default function SubmitRequestForm({ open, onClose, onNotify }) {
     onClose();
   };
 
+  const submit = handleSubmit(onSubmit);
+
   return (
-    <Dialog open={open} onClose={closeAndReset} fullWidth maxWidth="sm" aria-labelledby="submit-request-title">
-      <DialogTitle id="submit-request-title" sx={{ fontWeight: 700 }}>
-        New asset request
-      </DialogTitle>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <DialogContent dividers sx={{ maxHeight: '70vh' }}>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+    <Modal
+      open={open}
+      onCancel={closeAndReset}
+      width={560}
+      title="New asset request"
+      okText={mutation.isPending ? 'Submitting...' : 'Submit request'}
+      cancelText="Cancel"
+      confirmLoading={mutation.isPending}
+      okButtonProps={{ form: 'submit-request-form', htmlType: 'submit', disabled: mutation.isPending }}
+    >
+      <form id="submit-request-form" onSubmit={submit} noValidate>
+        <div style={{ maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16, fontSize: 13 }}>
             Tell us what you need. The request goes to your manager first, and to finance when money is involved.
-          </Typography>
+          </Typography.Text>
 
           {formError && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setFormError('')}>
-              {formError}
-            </Alert>
+            <Alert type="error" showIcon closable message={formError} onClose={() => setFormError('')} style={{ marginBottom: 16 }} />
           )}
 
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <TextField
-              select
-              label="What do you need?"
-              value={action}
-              onChange={(e) => {
-                setAction(e.target.value);
-                setFormError('');
-              }}
-              fullWidth
-              helperText={activeType?.hint}
-            >
-              {REQUEST_TYPES.map((t) => (
-                <MenuItem key={t.value} value={t.value}>
-                  {t.label}
-                </MenuItem>
-              ))}
-            </TextField>
+          <Flex vertical gap={16}>
+            <Field label="What do you need?" hint={activeType?.hint}>
+              <Select
+                value={action}
+                onChange={(value) => {
+                  setAction(value);
+                  setFormError('');
+                }}
+                style={{ width: '100%' }}
+                options={REQUEST_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+              />
+            </Field>
 
             {action !== 'procure' && (
               <Controller
@@ -213,190 +215,223 @@ export default function SubmitRequestForm({ open, onClose, onNotify }) {
                 control={control}
                 rules={{ required: true }}
                 render={({ field, fieldState }) => (
-                  <Autocomplete
-                    options={assetOptions}
-                    value={field.value}
-                    onChange={(_, value) => field.onChange(value)}
-                    onInputChange={(_, value) => setAssetSearch(value)}
-                    getOptionLabel={(option) => `${option.assetCode} · ${option.name}`}
-                    isOptionEqualToValue={(a, b) => a?.id === b?.id}
-                    noOptionsText="No matching assets"
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="Asset"
-                        placeholder="Search by code, name or serial number"
-                        error={Boolean(fieldState.error)}
-                        helperText={fieldState.error ? 'Please select the asset' : 'Start typing to search the asset register'}
-                      />
-                    )}
-                  />
+                  <Field
+                    label="Asset"
+                    error={fieldState.error ? 'Please select the asset' : undefined}
+                    hint="Start typing to search the asset register"
+                  >
+                    <Select
+                      showSearch
+                      value={field.value?.id}
+                      onChange={(id) => field.onChange(assetOptions.find((a) => a.id === id) || null)}
+                      onSearch={setAssetSearch}
+                      filterOption={false}
+                      status={fieldState.error ? 'error' : undefined}
+                      placeholder="Search by code, name or serial number"
+                      style={{ width: '100%' }}
+                      notFoundContent="No matching assets"
+                      options={assetOptions.map((a) => ({ value: a.id, label: `${a.assetCode} · ${a.name}` }))}
+                    />
+                  </Field>
                 )}
               />
             )}
 
-            <TextField
-              label="Requested by"
-              fullWidth
-              value={user ? `${user.name} (${user.email})` : 'Signed-in user'}
-              disabled
-              helperText="Filled in automatically from your account"
-            />
+            <Field label="Requested by" hint="Filled in automatically from your account">
+              <Input value={user ? `${user.name} (${user.email})` : 'Signed-in user'} disabled />
+            </Field>
 
-            <TextField
-              label={AMOUNT_LABELS[action]}
-              type="number"
-              fullWidth
-              inputProps={{ min: 0, step: '0.01' }}
-              helperText="Used to route this request to the right approval level"
-              {...register('amount')}
-            />
+            <Field label={AMOUNT_LABELS[action]} hint="Used to route this request to the right approval level">
+              <Input {...register('amount')} type="number" min={0} step="0.01" />
+            </Field>
 
             {action === 'procure' && (
               <React.Fragment>
-                <TextField
-                  select
-                  label="Category"
-                  fullWidth
-                  defaultValue=""
-                  helperText="What kind of equipment is this?"
-                  {...register('categoryId')}
-                >
-                  <MenuItem value="">Uncategorised</MenuItem>
-                  {categories.map((c) => (
-                    <MenuItem key={c.id} value={c.id}>
-                      {c.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField select label="Target receiving location" fullWidth defaultValue="" {...register('locationId')}>
-                  <MenuItem value="">Select on receipt</MenuItem>
-                  {locations.map((l) => (
-                    <MenuItem key={l.id} value={l.id}>
-                      {l.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  label="What are you buying?"
-                  placeholder="e.g. MacBook Pro 14 M3"
-                  fullWidth
-                  error={Boolean(errors.itemName)}
-                  helperText={errors.itemName?.message}
-                  {...register('itemName', { required: 'Item name is required' })}
+                <Controller
+                  name="categoryId"
+                  control={control}
+                  render={({ field }) => (
+                    <Field label="Category" hint="What kind of equipment is this?">
+                      <Select
+                        {...field}
+                        style={{ width: '100%' }}
+                        options={[
+                          { value: '', label: 'Uncategorised' },
+                          ...categories.map((c) => ({ value: c.id, label: c.name })),
+                        ]}
+                      />
+                    </Field>
+                  )}
                 />
-                <Box sx={{ display: 'flex', gap: 2 }}>
-                  <TextField
-                    label="Quantity"
-                    type="number"
-                    fullWidth
-                    inputProps={{ min: 1 }}
-                    error={Boolean(errors.quantity)}
-                    helperText={errors.quantity?.message}
-                    {...register('quantity', { required: 'Quantity is required' })}
+                <Controller
+                  name="locationId"
+                  control={control}
+                  render={({ field }) => (
+                    <Field label="Target receiving location">
+                      <Select
+                        {...field}
+                        style={{ width: '100%' }}
+                        options={[
+                          { value: '', label: 'Select on receipt' },
+                          ...locations.map((l) => ({ value: l.id, label: l.name })),
+                        ]}
+                      />
+                    </Field>
+                  )}
+                />
+                <Field label="What are you buying?" error={errors.itemName?.message}>
+                  <Input
+                    placeholder="e.g. MacBook Pro 14 M3"
+                    status={errors.itemName ? 'error' : undefined}
+                    {...register('itemName', { required: 'Item name is required' })}
                   />
-                  <TextField label="Preferred vendor (optional)" fullWidth {...register('vendor')} />
-                </Box>
-                <TextField
-                  label="Business justification"
-                  placeholder="Why is this purchase needed?"
-                  fullWidth
-                  multiline
-                  rows={3}
-                  {...register('justification')}
-                />
+                </Field>
+                <Flex gap={16}>
+                  <div style={{ flex: 1 }}>
+                    <Field label="Quantity" error={errors.quantity?.message}>
+                      <Input
+                        type="number"
+                        min={1}
+                        status={errors.quantity ? 'error' : undefined}
+                        {...register('quantity', { required: 'Quantity is required' })}
+                      />
+                    </Field>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <Field label="Preferred vendor (optional)">
+                      <Input {...register('vendor')} />
+                    </Field>
+                  </div>
+                </Flex>
+                <Field label="Business justification">
+                  <Input.TextArea placeholder="Why is this purchase needed?" autoSize={{ minRows: 3, maxRows: 6 }} {...register('justification')} />
+                </Field>
               </React.Fragment>
             )}
 
             {action === 'return' && (
               <React.Fragment>
-                <TextField select label="Why are you returning it?" fullWidth defaultValue="No longer needed" {...register('returnReason')}>
-                  <MenuItem value="No longer needed">No longer needed</MenuItem>
-                  <MenuItem value="Replaced by a newer model">Replaced by a newer model</MenuItem>
-                  <MenuItem value="Employee leaving the company">Employee leaving the company</MenuItem>
-                  <MenuItem value="Damaged or faulty">Damaged or faulty</MenuItem>
-                </TextField>
-                <TextField select label="Condition" fullWidth defaultValue="GOOD" {...register('condition')}>
-                  {CONDITIONS.map((c) => (
-                    <MenuItem key={c} value={c}>
-                      {c}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  label="Hand over to (HR)"
-                  placeholder="Name of the HR person receiving the asset"
-                  fullWidth
-                  {...register('handoverTo')}
+                <Controller
+                  name="returnReason"
+                  control={control}
+                  render={({ field }) => (
+                    <Field label="Why are you returning it?">
+                      <Select
+                        {...field}
+                        style={{ width: '100%' }}
+                        options={[
+                          { value: 'No longer needed', label: 'No longer needed' },
+                          { value: 'Replaced by a newer model', label: 'Replaced by a newer model' },
+                          { value: 'Employee leaving the company', label: 'Employee leaving the company' },
+                          { value: 'Damaged or faulty', label: 'Damaged or faulty' },
+                        ]}
+                      />
+                    </Field>
+                  )}
                 />
-                <TextField label="Notes (optional)" fullWidth multiline rows={2} {...register('notes')} />
+                <Controller
+                  name="condition"
+                  control={control}
+                  render={({ field }) => (
+                    <Field label="Condition">
+                      <Select
+                        {...field}
+                        style={{ width: '100%' }}
+                        options={CONDITIONS.map((c) => ({ value: c, label: c }))}
+                      />
+                    </Field>
+                  )}
+                />
+                <Field label="Hand over to (HR)">
+                  <Input placeholder="Name of the HR person receiving the asset" {...register('handoverTo')} />
+                </Field>
+                <Field label="Notes (optional)">
+                  <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} {...register('notes')} />
+                </Field>
               </React.Fragment>
             )}
 
             {action === 'repair' && (
               <React.Fragment>
-                <TextField
-                  label="What is wrong?"
-                  placeholder="Describe the fault or issue..."
-                  fullWidth
-                  multiline
-                  rows={3}
-                  error={Boolean(errors.faultDescription)}
-                  helperText={errors.faultDescription?.message}
-                  {...register('faultDescription', { required: 'Fault description is required' })}
-                />
-                <Box sx={{ display: 'flex', gap: 2 }}>
-                  <TextField select label="Severity" fullWidth defaultValue="MEDIUM" {...register('severity')}>
-                    <MenuItem value="LOW">Low – still usable</MenuItem>
-                    <MenuItem value="MEDIUM">Medium – slowing work down</MenuItem>
-                    <MenuItem value="HIGH">High – cannot work</MenuItem>
-                  </TextField>
-                  <TextField
-                    label="Preferred completion date"
-                    type="date"
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                    {...register('targetCompletionDate')}
+                <Field label="What is wrong?" error={errors.faultDescription?.message}>
+                  <Input.TextArea
+                    placeholder="Describe the fault or issue..."
+                    status={errors.faultDescription ? 'error' : undefined}
+                    autoSize={{ minRows: 3, maxRows: 6 }}
+                    {...register('faultDescription', { required: 'Fault description is required' })}
                   />
-                </Box>
-                <TextField label="Preferred vendor (optional)" fullWidth {...register('preferredVendor')} />
+                </Field>
+                <Flex gap={16}>
+                  <div style={{ flex: 1 }}>
+                    <Controller
+                      name="severity"
+                      control={control}
+                      render={({ field }) => (
+                        <Field label="Severity">
+                          <Select
+                            {...field}
+                            style={{ width: '100%' }}
+                            options={[
+                              { value: 'LOW', label: 'Low – still usable' },
+                              { value: 'MEDIUM', label: 'Medium – slowing work down' },
+                              { value: 'HIGH', label: 'High – cannot work' },
+                            ]}
+                          />
+                        </Field>
+                      )}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <Field label="Preferred completion date">
+                      <Input type="date" {...register('targetCompletionDate')} />
+                    </Field>
+                  </div>
+                </Flex>
+                <Field label="Preferred vendor (optional)">
+                  <Input {...register('preferredVendor')} />
+                </Field>
               </React.Fragment>
             )}
 
             {action === 'dispose' && (
               <React.Fragment>
-                <TextField
-                  label="Why should it be disposed of?"
-                  placeholder="e.g. Broken beyond repair, end of life..."
-                  fullWidth
-                  multiline
-                  rows={2}
-                  {...register('disposalReason')}
+                <Field label="Why should it be disposed of?">
+                  <Input.TextArea placeholder="e.g. Broken beyond repair, end of life..." autoSize={{ minRows: 2, maxRows: 5 }} {...register('disposalReason')} />
+                </Field>
+                <Controller
+                  name="disposalMethod"
+                  control={control}
+                  render={({ field }) => (
+                    <Field label="Disposal method">
+                      <Select
+                        {...field}
+                        style={{ width: '100%' }}
+                        options={[
+                          { value: 'RECYCLE', label: 'Recycle' },
+                          { value: 'SELL', label: 'Sell' },
+                          { value: 'DISCARD', label: 'Discard' },
+                        ]}
+                      />
+                    </Field>
+                  )}
                 />
-                <TextField select label="Disposal method" fullWidth defaultValue="RECYCLE" {...register('disposalMethod')}>
-                  <MenuItem value="RECYCLE">Recycle</MenuItem>
-                  <MenuItem value="SELL">Sell</MenuItem>
-                  <MenuItem value="DISCARD">Discard</MenuItem>
-                </TextField>
-                <FormControlLabel
-                  control={<Checkbox {...register('dataSanitised')} />}
-                  label="I confirm all data on this asset has been wiped before disposal"
+                <Controller
+                  name="dataSanitised"
+                  control={control}
+                  render={({ field }) => (
+                    <Checkbox checked={Boolean(field.value)} onChange={(e) => field.onChange(e.target.checked)}>
+                      I confirm all data on this asset has been wiped before disposal
+                    </Checkbox>
+                  )}
                 />
-                <TextField label="Notes (optional)" fullWidth multiline rows={2} {...register('notes')} />
+                <Field label="Notes (optional)">
+                  <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} {...register('notes')} />
+                </Field>
               </React.Fragment>
             )}
-          </Box>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button variant="outlined" onClick={closeAndReset}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Submitting...' : 'Submit request'}
-          </Button>
-        </DialogActions>
+          </Flex>
+        </div>
       </form>
-    </Dialog>
+    </Modal>
   );
 }

@@ -1,4 +1,4 @@
-import { Box, Typography, Chip, Stack } from '@mui/material';
+import { Flex, Tag, Typography } from 'antd';
 import { CheckCircle2, Clock3, XCircle, Circle } from 'lucide-react';
 
 /**
@@ -56,8 +56,8 @@ export default function ProcessChevron({ request }) {
   ];
 
   return (
-    <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid #E2E8F0', bgcolor: '#F8FAFC', overflowX: 'auto' }}>
-      <Stack direction="row" spacing={1} alignItems="stretch" sx={{ minWidth: 'max-content' }}>
+    <div style={{ padding: 12, borderRadius: 8, border: '1px solid #E2E8F0', background: '#F8FAFC', overflowX: 'auto' }}>
+      <Flex gap={8} align="stretch" style={{ minWidth: 'max-content' }}>
         {steps.map((step, idx) => {
           const isDone = step.state === 'done';
           const isActive = step.state === 'active';
@@ -69,7 +69,7 @@ export default function ProcessChevron({ request }) {
               : isRejected
                 ? '#FECACA'
                 : '#E2E8F0';
-          const bgcolor = isActive
+          const background = isActive
             ? '#EEF2FF'
             : isDone
               ? '#ECFDF5'
@@ -78,44 +78,43 @@ export default function ProcessChevron({ request }) {
                 : '#FFFFFF';
 
           return (
-            <Box
+            <div
               key={step.key}
-              sx={{
-                px: 1.5,
-                py: 1,
-                borderRadius: 1.5,
+              style={{
+                padding: '8px 12px',
+                borderRadius: 6,
                 border: `1px solid ${borderColor}`,
-                bgcolor,
+                background,
                 minWidth: 132,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
               }}
             >
-              <Stack direction="row" spacing={0.5} alignItems="center">
+              <Flex gap={4} align="center">
                 {isDone && <CheckCircle2 size={13} color="#059669" />}
                 {isActive && <Clock3 size={13} color="#4F46E5" />}
                 {isRejected && <XCircle size={13} color="#DC2626" />}
                 {!isDone && !isActive && !isRejected && <Circle size={11} color="#94A3B8" />}
-                <Typography
-                  variant="caption"
-                  sx={{
+                <Typography.Text
+                  style={{
                     fontWeight: 700,
-                    color: isActive ? '#3730A3' : isDone ? '#065F46' : isRejected ? '#991B1B' : 'text.secondary',
+                    fontSize: 12,
+                    color: isActive ? '#3730A3' : isDone ? '#065F46' : isRejected ? '#991B1B' : '#64748B',
                     whiteSpace: 'nowrap',
                   }}
                 >
                   {idx + 1}. {step.label}
-                </Typography>
-              </Stack>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11, mt: 0.25 }} noWrap>
+                </Typography.Text>
+              </Flex>
+              <Typography.Text type="secondary" style={{ fontSize: 11, marginTop: 2, whiteSpace: 'nowrap' }}>
                 {isActive ? `Waiting on: ${step.owner}` : step.owner}
-              </Typography>
-            </Box>
+              </Typography.Text>
+            </div>
           );
         })}
-      </Stack>
-    </Box>
+      </Flex>
+    </div>
   );
 }
 
@@ -128,5 +127,5 @@ export function SlaChip({ slaState, elapsedHours, slaHours = 48 }) {
         ? { label: `SLA At Risk (${elapsedHours}h / ${slaHours}h)`, color: 'warning' }
         : { label: `SLA On Track (${elapsedHours}h / ${slaHours}h)`, color: 'success' };
 
-  return <Chip size="small" label={cfg.label} color={cfg.color} variant="outlined" />;
+  return <Tag color={cfg.color} bordered>{cfg.label}</Tag>;
 }

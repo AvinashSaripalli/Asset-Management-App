@@ -3,17 +3,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  MenuItem,
-  Grid2 as Grid,
-  Alert,
-} from '@mui/material';
+import { Alert, Col, Flex, Input, InputNumber, Modal, Row, Select, Typography } from 'antd';
 import api from '../../services/api';
 
 const schema = z.object({
@@ -32,6 +22,39 @@ const schema = z.object({
   warrantyEnd: z.string().optional(),
   notes: z.string().optional(),
 });
+
+function Field({ label, error, children }) {
+  return (
+    <div>
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+        {label}
+      </Typography.Text>
+      {children}
+      {error && (
+        <Typography.Text type="danger" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>
+          {error}
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
+
+const EMPTY = {
+  name: '',
+  categoryId: '',
+  modelId: '',
+  locationId: '',
+  brand: '',
+  model: '',
+  serialNumber: '',
+  condition: 'NEW',
+  purchasePrice: 0,
+  purchaseDate: '',
+  vendor: '',
+  invoiceNumber: '',
+  warrantyEnd: '',
+  notes: '',
+};
 
 export default function AssetFormDialog({ open, asset = null, onClose, onSaved }) {
   const queryClient = useQueryClient();
@@ -64,22 +87,7 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: '',
-      categoryId: '',
-      modelId: '',
-      locationId: '',
-      brand: '',
-      model: '',
-      serialNumber: '',
-      condition: 'NEW',
-      purchasePrice: 0,
-      purchaseDate: '',
-      vendor: '',
-      invoiceNumber: '',
-      warrantyEnd: '',
-      notes: '',
-    },
+    defaultValues: EMPTY,
   });
 
   const selectedModelId = watch('modelId');
@@ -107,22 +115,7 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
         notes: asset.notes || '',
       });
     } else {
-      reset({
-        name: '',
-        categoryId: '',
-        modelId: '',
-        locationId: '',
-        brand: '',
-        model: '',
-        serialNumber: '',
-        condition: 'NEW',
-        purchasePrice: 0,
-        purchaseDate: '',
-        vendor: '',
-        invoiceNumber: '',
-        warrantyEnd: '',
-        notes: '',
-      });
+      reset(EMPTY);
     }
   }, [open, asset, reset]);
 
@@ -158,179 +151,172 @@ export default function AssetFormDialog({ open, asset = null, onClose, onSaved }
     },
   });
 
+  const submit = handleSubmit((vals) => mutation.mutate(vals));
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ fontWeight: 700 }}>
-        {isEdit ? `Edit Asset · ${asset.assetCode}` : 'Register New Asset'}
-      </DialogTitle>
-      <form onSubmit={handleSubmit((vals) => mutation.mutate(vals))}>
-        <DialogContent dividers>
-          {mutation.isError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {mutation.error?.response?.data?.message || 'Failed to save asset'}
-            </Alert>
-          )}
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12 }}>
-              <Controller
-                name="name"
-                control={control}
-                render={({ field }) => (
-                  <TextField
+    <Modal
+      open={open}
+      onCancel={onClose}
+      width={640}
+      title={isEdit ? `Edit Asset · ${asset.assetCode}` : 'Register New Asset'}
+      okText={mutation.isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Asset'}
+      cancelText="Cancel"
+      confirmLoading={mutation.isPending}
+      okButtonProps={{ form: 'asset-form', htmlType: 'submit', disabled: mutation.isPending }}
+    >
+      <form id="asset-form" onSubmit={submit}>
+        {mutation.isError && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={mutation.error?.response?.data?.message || 'Failed to save asset'}
+          />
+        )}
+        <Row gutter={[12, 12]}>
+          <Col xs={24}>
+            <Controller
+              name="name"
+              control={control}
+              render={({ field }) => (
+                <Field label="Asset Name" error={errors.name?.message}>
+                  <Input {...field} status={errors.name ? 'error' : undefined} placeholder="e.g. MacBook Pro 14 M3" />
+                </Field>
+              )}
+            />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller
+              name="categoryId"
+              control={control}
+              render={({ field }) => (
+                <Field label="Category" error={errors.categoryId?.message}>
+                  <Select
                     {...field}
-                    label="Asset Name"
-                    placeholder="e.g. MacBook Pro 14 M3"
-                    error={Boolean(errors.name)}
-                    helperText={errors.name?.message}
-                    fullWidth
+                    status={errors.categoryId ? 'error' : undefined}
+                    style={{ width: '100%' }}
+                    placeholder="Select category"
+                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
                   />
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="categoryId"
-                control={control}
-                render={({ field }) => (
-                  <TextField
+                </Field>
+              )}
+            />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller
+              name="modelId"
+              control={control}
+              render={({ field }) => (
+                <Field label="Enterprise Model (optional)">
+                  <Select
                     {...field}
-                    select
-                    label="Category"
-                    error={Boolean(errors.categoryId)}
-                    helperText={errors.categoryId?.message}
-                    fullWidth
-                  >
-                    {categories.map((c) => (
-                      <MenuItem key={c.id} value={c.id}>
-                        {c.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="modelId"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} select label="Enterprise Model (optional)" helperText="Pick a model to auto-fill details" fullWidth>
-                    <MenuItem value="">No model / manual</MenuItem>
-                    {filteredModels.map((m) => (
-                      <MenuItem key={m.id} value={m.id}>
-                        {[m.manufacturer, m.name, m.modelNumber].filter(Boolean).join(' ')}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="locationId"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} select label="Location" fullWidth>
-                    <MenuItem value="">Unassigned Location</MenuItem>
-                    {locations.map((l) => (
-                      <MenuItem key={l.id} value={l.id}>
-                        {l.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller name="brand" control={control} render={({ field }) => <TextField {...field} label="Brand" fullWidth />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller name="model" control={control} render={({ field }) => <TextField {...field} label="Model" fullWidth />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="serialNumber"
-                control={control}
-                render={({ field }) => <TextField {...field} label="Serial Number" fullWidth />}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="condition"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} select label="Condition" fullWidth>
-                    {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => (
-                      <MenuItem key={c} value={c}>
-                        {c}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="purchasePrice"
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    type="number"
-                    label="Purchase Cost"
-                    error={Boolean(errors.purchasePrice)}
-                    helperText={errors.purchasePrice?.message}
-                    fullWidth
+                    style={{ width: '100%' }}
+                    placeholder="No model / manual"
+                    options={[
+                      { value: '', label: 'No model / manual' },
+                      ...filteredModels.map((m) => ({
+                        value: m.id,
+                        label: [m.manufacturer, m.name, m.modelNumber].filter(Boolean).join(' '),
+                      })),
+                    ]}
                   />
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="purchaseDate"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} type="date" label="Purchase Date" InputLabelProps={{ shrink: true }} fullWidth />
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller name="vendor" control={control} render={({ field }) => <TextField {...field} label="Vendor" fullWidth />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="invoiceNumber"
-                control={control}
-                render={({ field }) => <TextField {...field} label="Invoice Number" fullWidth />}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Controller
-                name="warrantyEnd"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} type="date" label="Warranty Expiry" InputLabelProps={{ shrink: true }} fullWidth />
-                )}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Controller
-                name="notes"
-                control={control}
-                render={({ field }) => <TextField {...field} label="Notes" multiline rows={2} fullWidth />}
-              />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button variant="outlined" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Asset'}
-          </Button>
-        </DialogActions>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    Pick a model to auto-fill details
+                  </Typography.Text>
+                </Field>
+              )}
+            />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller
+              name="locationId"
+              control={control}
+              render={({ field }) => (
+                <Field label="Location">
+                  <Select
+                    {...field}
+                    style={{ width: '100%' }}
+                    placeholder="Unassigned Location"
+                    options={[
+                      { value: '', label: 'Unassigned Location' },
+                      ...locations.map((l) => ({ value: l.id, label: l.name })),
+                    ]}
+                  />
+                </Field>
+              )}
+            />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="brand" control={control} render={({ field }) => (
+              <Field label="Brand"><Input {...field} /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="model" control={control} render={({ field }) => (
+              <Field label="Model"><Input {...field} /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="serialNumber" control={control} render={({ field }) => (
+              <Field label="Serial Number"><Input {...field} /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="condition" control={control} render={({ field }) => (
+              <Field label="Condition">
+                <Select
+                  {...field}
+                  style={{ width: '100%' }}
+                  options={['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((c) => ({ value: c, label: c }))}
+                />
+              </Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller
+              name="purchasePrice"
+              control={control}
+              render={({ field }) => (
+                <Field label="Purchase Cost" error={errors.purchasePrice?.message}>
+                  <InputNumber
+                    value={field.value}
+                    onChange={(v) => field.onChange(v ?? 0)}
+                    onBlur={field.onBlur}
+                    min={0}
+                    style={{ width: '100%' }}
+                    status={errors.purchasePrice ? 'error' : undefined}
+                  />
+                </Field>
+              )}
+            />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="purchaseDate" control={control} render={({ field }) => (
+              <Field label="Purchase Date"><Input {...field} type="date" /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="vendor" control={control} render={({ field }) => (
+              <Field label="Vendor"><Input {...field} /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="invoiceNumber" control={control} render={({ field }) => (
+              <Field label="Invoice Number"><Input {...field} /></Field>
+            )} />
+          </Col>
+          <Col xs={24} sm={12}>
+            <Controller name="warrantyEnd" control={control} render={({ field }) => (
+              <Field label="Warranty Expiry"><Input {...field} type="date" /></Field>
+            )} />
+          </Col>
+          <Col xs={24}>
+            <Controller name="notes" control={control} render={({ field }) => (
+              <Field label="Notes"><Input.TextArea {...field} autoSize={{ minRows: 2, maxRows: 5 }} /></Field>
+            )} />
+          </Col>
+        </Row>
       </form>
-    </Dialog>
+    </Modal>
   );
 }

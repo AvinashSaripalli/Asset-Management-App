@@ -1,22 +1,16 @@
 import { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Box,
-  Typography,
-  Button,
-  ToggleButtonGroup,
-  ToggleButton,
-  FormControlLabel,
-  Checkbox,
-  Chip,
-  Stack,
-} from '@mui/material';
+import { Button, Checkbox, Col, Flex, Modal, Row, Segmented, Tag, Typography } from 'antd';
 import { Printer, Download } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+
+function Ellipsis({ children, style }) {
+  return (
+    <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...style }}>
+      {children}
+    </div>
+  );
+}
 
 export default function StickerStudioDialog({ open, assets = [], onClose }) {
   const { activeOrg } = useAuth();
@@ -122,139 +116,126 @@ export default function StickerStudioDialog({ open, assets = [], onClose }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span>QR Label Studio</span>
-        <Chip size="small" label={`${assets.length} ${assets.length === 1 ? 'Asset' : 'Assets'}`} variant="outlined" />
-      </DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2.5}>
-          <Box>
-            <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
-              LABEL FORMAT
-            </Typography>
-            <ToggleButtonGroup
-              value={profile}
-              exclusive
-              size="small"
-              fullWidth
-              onChange={(_e, val) => val && setProfile(val)}
-            >
-              <ToggleButton value="thermal_50x25">Thermal (50×25mm)</ToggleButton>
-              <ToggleButton value="badge_70x35">Badge (70×35mm)</ToggleButton>
-              <ToggleButton value="a4_24up">A4 Sheet (24-Up)</ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+    <Modal
+      open={open}
+      onCancel={onClose}
+      width={640}
+      title={
+        <Flex justify="space-between" align="center">
+          <span>QR Label Studio</span>
+          <Tag bordered>{`${assets.length} ${assets.length === 1 ? 'Asset' : 'Assets'}`}</Tag>
+        </Flex>
+      }
+      footer={
+        <Flex justify="space-between" align="center" gap={8} wrap="wrap" style={{ paddingTop: 4 }}>
+          {!isBatch ? (
+            <Button icon={<Download size={15} />} onClick={handleDownloadPng}>Save QR PNG</Button>
+          ) : (
+            <span />
+          )}
+          <Flex gap={8}>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="primary" icon={<Printer size={15} />} onClick={handlePrint}>
+              Print {assets.length} Label{assets.length > 1 ? 's' : ''}
+            </Button>
+          </Flex>
+        </Flex>
+      }
+    >
+      <Flex vertical gap={20} style={{ marginTop: 8 }}>
+        <div>
+          <Typography.Text type="secondary" strong style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+            LABEL FORMAT
+          </Typography.Text>
+          <Segmented
+            block
+            value={profile}
+            onChange={setProfile}
+            options={[
+              { value: 'thermal_50x25', label: 'Thermal (50×25mm)' },
+              { value: 'badge_70x35', label: 'Badge (70×35mm)' },
+              { value: 'a4_24up', label: 'A4 Sheet (24-Up)' },
+            ]}
+          />
+        </div>
 
-          <Box
-            sx={{
-              p: 2.5,
-              bgcolor: '#F8FAFC',
-              borderRadius: 2,
-              border: '1px solid #E2E8F0',
-              display: 'flex',
-              justifyContent: 'center',
-            }}
-          >
-            {profile === 'a4_24up' && isBatch ? (
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, width: '100%' }}>
-                {assets.slice(0, 4).map((a) => (
-                  <Box
-                    key={a.id}
-                    sx={{
-                      bgcolor: '#FFFFFF',
-                      border: '1px dashed #94A3B8',
-                      borderRadius: 1.5,
-                      p: 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                    }}
+        <div
+          style={{
+            padding: 16,
+            background: '#F8FAFC',
+            borderRadius: 8,
+            border: '1px solid #E2E8F0',
+            display: 'flex',
+            justifyContent: 'center',
+          }}
+        >
+          {profile === 'a4_24up' && isBatch ? (
+            <Row gutter={[12, 12]} style={{ width: '100%' }}>
+              {assets.slice(0, 4).map((a) => (
+                <Col xs={24} sm={12} key={a.id}>
+                  <Flex
+                    align="center"
+                    gap={8}
+                    style={{ background: '#FFFFFF', border: '1px dashed #94A3B8', borderRadius: 6, padding: 8 }}
                   >
-                    {qrMap[a.assetCode] && <Box component="img" src={qrMap[a.assetCode]} alt="QR" sx={{ width: 52, height: 52 }} />}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 800, fontSize: 12 }}>
+                    {qrMap[a.assetCode] && <img src={qrMap[a.assetCode]} alt="QR" style={{ width: 52, height: 52, flexShrink: 0 }} />}
+                    <div style={{ minWidth: 0 }}>
+                      <Typography.Text style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 800, fontSize: 12, display: 'block' }}>
                         {a.assetCode}
-                      </Typography>
-                      <Typography variant="caption" noWrap sx={{ display: 'block', fontWeight: 600 }}>
-                        {a.name}
-                      </Typography>
+                      </Typography.Text>
+                      <Ellipsis style={{ fontSize: 12, fontWeight: 600 }}>{a.name}</Ellipsis>
                       {showSerial && a.serialNumber && (
-                        <Typography variant="caption" noWrap sx={{ fontSize: 10, color: 'text.secondary', display: 'block' }}>
-                          {a.serialNumber}
-                        </Typography>
+                        <Ellipsis style={{ fontSize: 10, color: '#64748B' }}>{a.serialNumber}</Ellipsis>
                       )}
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-            ) : (
-              <Box
-                sx={{
-                  bgcolor: '#FFFFFF',
-                  border: '2px solid #0F172A',
-                  borderRadius: 2,
-                  p: 1.5,
-                  width: profile === 'badge_70x35' ? 320 : 260,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.5,
-                }}
-              >
-                {qrMap[primary.assetCode] && (
-                  <Box component="img" src={qrMap[primary.assetCode]} alt="QR" sx={{ width: 76, height: 76 }} />
+                    </div>
+                  </Flex>
+                </Col>
+              ))}
+            </Row>
+          ) : (
+            <Flex
+              align="center"
+              gap={12}
+              style={{
+                background: '#FFFFFF',
+                border: '2px solid #0F172A',
+                borderRadius: 8,
+                padding: 12,
+                width: profile === 'badge_70x35' ? 320 : 260,
+              }}
+            >
+              {qrMap[primary.assetCode] && (
+                <img src={qrMap[primary.assetCode]} alt="QR" style={{ width: 76, height: 76, flexShrink: 0 }} />
+              )}
+              <div style={{ minWidth: 0 }}>
+                {showSecurityText && (
+                  <Typography.Text style={{ fontSize: 9, fontWeight: 800, color: '#64748B', display: 'block' }}>
+                    {orgName}
+                  </Typography.Text>
                 )}
-                <Box sx={{ minWidth: 0 }}>
-                  {showSecurityText && (
-                    <Typography variant="caption" noWrap sx={{ fontSize: 9, fontWeight: 800, color: 'text.secondary', display: 'block' }}>
-                      {orgName}
-                    </Typography>
-                  )}
-                  <Typography sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 800, fontSize: 15 }}>
-                    {primary.assetCode}
-                  </Typography>
-                  <Typography variant="caption" noWrap sx={{ display: 'block', color: 'text.primary', fontWeight: 600 }}>
-                    {primary.name}
-                  </Typography>
-                  {showSerial && primary.serialNumber && (
-                    <Typography variant="caption" noWrap sx={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: 'text.secondary', display: 'block' }}>
-                      S/N: {primary.serialNumber}
-                    </Typography>
-                  )}
-                </Box>
-              </Box>
-            )}
-          </Box>
+                <Typography.Text style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 800, fontSize: 15, display: 'block' }}>
+                  {primary.assetCode}
+                </Typography.Text>
+                <Ellipsis style={{ fontSize: 12, fontWeight: 600 }}>{primary.name}</Ellipsis>
+                {showSerial && primary.serialNumber && (
+                  <Ellipsis style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: '#64748B' }}>
+                    S/N: {primary.serialNumber}
+                  </Ellipsis>
+                )}
+              </div>
+            </Flex>
+          )}
+        </div>
 
-          <Stack direction="row" spacing={2}>
-            <FormControlLabel
-              control={<Checkbox checked={showSerial} onChange={(e) => setShowSerial(e.target.checked)} size="small" />}
-              label={<Typography variant="body2">Include Serial No.</Typography>}
-            />
-            <FormControlLabel
-              control={<Checkbox checked={showSecurityText} onChange={(e) => setShowSecurityText(e.target.checked)} size="small" />}
-              label={<Typography variant="body2">Property Text</Typography>}
-            />
-          </Stack>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between' }}>
-        {!isBatch ? (
-          <Button variant="outlined" startIcon={<Download size={15} />} onClick={handleDownloadPng}>
-            Save QR PNG
-          </Button>
-        ) : (
-          <Box />
-        )}
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button variant="outlined" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="contained" startIcon={<Printer size={15} />} onClick={handlePrint}>
-            Print {assets.length} Label{assets.length > 1 ? 's' : ''}
-          </Button>
-        </Box>
-      </DialogActions>
-    </Dialog>
+        <Flex gap={16} wrap="wrap">
+          <Checkbox checked={showSerial} onChange={(e) => setShowSerial(e.target.checked)}>
+            <Typography.Text>Include Serial No.</Typography.Text>
+          </Checkbox>
+          <Checkbox checked={showSecurityText} onChange={(e) => setShowSecurityText(e.target.checked)}>
+            <Typography.Text>Property Text</Typography.Text>
+          </Checkbox>
+        </Flex>
+      </Flex>
+    </Modal>
   );
 }

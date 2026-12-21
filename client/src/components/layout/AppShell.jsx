@@ -1,24 +1,19 @@
 ﻿import { useState, useEffect } from 'react';
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Box,
+  Layout,
+  Menu,
   Drawer,
-  AppBar,
-  Toolbar,
-  Typography,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Button,
+  Grid,
   Select,
-  MenuItem,
-  IconButton,
   Avatar,
-  Chip,
+  Tag,
+  Button,
   Divider,
-} from '@mui/material';
+  Tooltip,
+  Typography,
+} from 'antd';
 import {
   LayoutDashboard,
   Box as BoxIcon,
@@ -28,7 +23,7 @@ import {
   Search,
   LogOut,
   Building2,
-  Menu,
+  Menu as MenuIcon,
   ScanBarcode,
   BarChart3,
   KeyRound,
@@ -37,13 +32,16 @@ import {
   Inbox,
   Wrench,
   Boxes,
+  Monitor,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { PERMISSIONS, can } from '../../permissions';
 import CommandDialog from '../common/CommandDialog';
+import NotificationBell from '../common/NotificationBell';
 
-const DRAWER_WIDTH = 248;
+const { Header, Sider, Content } = Layout;
+const DRAWER_WIDTH = 252;
 
 const ROLE_BADGE_COLORS = {
   ADMIN: { bg: '#EEF2FF', color: '#3730A3', border: '#C7D2FE' },
@@ -66,6 +64,7 @@ const NAV_GROUPS = [
       { label: 'Inventory', to: '/inventory', icon: Boxes, permission: PERMISSIONS.ASSET_READ },
       { label: 'Approvals', to: '/approvals', icon: Inbox, permission: PERMISSIONS.APPROVAL_READ },
       { label: 'Contracts & Licenses', to: '/contracts-licenses', icon: FileCheck2, permission: PERMISSIONS.ASSET_READ },
+      { label: 'Devices', to: '/devices', icon: Monitor, permission: PERMISSIONS.DEVICE_READ },
       { label: 'People', to: '/people', icon: Users, permission: PERMISSIONS.PEOPLE_READ },
     ],
   },
@@ -86,11 +85,18 @@ const NAV_GROUPS = [
   },
 ];
 
+function matchesPath(item, pathname) {
+  return item.to === '/' ? pathname === '/' : pathname.startsWith(item.to);
+}
+
 export default function AppShell() {
   const { user, activeOrg, logout, switchOrganization } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
 
   const { data: orgData } = useQuery({
     queryKey: ['organizations'],
@@ -118,229 +124,238 @@ export default function AppShell() {
 
   const canSee = (item) => can(user, item.permission);
 
-  const currentLabel =
-    NAV_GROUPS.flatMap((group) => group.items).find((item) =>
-      item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)
-    )?.label || 'Overview';
+  const flatItems = NAV_GROUPS.flatMap((group) => group.items);
+  const currentItem =
+    flatItems
+      .filter((item) => matchesPath(item, location.pathname))
+      .sort((a, b) => b.to.length - a.to.length)[0] || flatItems[0];
+  const currentLabel = currentItem?.label || 'Overview';
 
-  const drawerContent = (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#FFFFFF' }}>
-      <Box sx={{ px: 2.5, height: 64, display: 'flex', alignItems: 'center', gap: 1.5, borderBottom: '1px solid #E2E8F0' }}>
-        <Box
-          sx={{
-            width: 34,
-            height: 34,
-            borderRadius: 2,
-            background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
-            boxShadow: '0 4px 10px rgba(79, 70, 229, 0.35)',
+  const menuItems = NAV_GROUPS.map((group) => ({
+    type: 'group',
+    key: group.title,
+    label: group.title,
+    children: group.items.filter(canSee).map((item) => {
+      const Icon = item.icon;
+      return {
+        key: item.to,
+        icon: <Icon size={17} />,
+        label:
+          item.to === '/approvals' && pendingApprovals > 0 ? (
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              {item.label}
+              <Tag color="warning" style={{ marginInlineEnd: 0, fontWeight: 700 }}>{pendingApprovals}</Tag>
+            </span>
+          ) : (
+            item.label
+          ),
+      };
+    }),
+  })).filter((group) => group.children.length > 0);
+
+  const roleStyle = ROLE_BADGE_COLORS[user?.role] || ROLE_BADGE_COLORS.EMPLOYEE;
+
+  const sidebar = (
+    <div
+      style={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        background:
+          'radial-gradient(580px 220px at 110% -5%, rgba(99,102,241,0.20), transparent 60%), linear-gradient(180deg, #0B1220 0%, #0F172A 55%, #111C33 100%)',
+      }}
+    >
+      <div style={{ padding: '0 20px', height: 68, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid rgba(148,163,184,0.12)', flexShrink: 0 }}>
+        <div
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 11,
+            background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+            boxShadow: '0 8px 20px rgba(79, 70, 229, 0.45)',
             color: '#fff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            display: 'grid',
+            placeItems: 'center',
             fontWeight: 800,
-            fontSize: 13,
+            fontSize: 13.5,
+            letterSpacing: '-0.02em',
+            flexShrink: 0,
           }}
         >
           AF
-        </Box>
-        <Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-            AssetFlow
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Enterprise EAM
-          </Typography>
-        </Box>
-      </Box>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', fontSize: 15, color: '#F8FAFC' }}>AssetFlow</div>
+          <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600, letterSpacing: '0.02em' }}>Enterprise EAM</div>
+        </div>
+      </div>
 
-      <Box sx={{ flex: 1, overflowY: 'auto', px: 1.5, py: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {NAV_GROUPS.map((group) => {
-          const items = group.items.filter(canSee);
-          if (items.length === 0) return null;
-          return (
-            <Box key={group.title}>
-              <Typography
-                variant="caption"
-                sx={{ px: 1.5, mb: 0.75, display: 'block', color: '#94A3B8', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}
-              >
-                {group.title}
-              </Typography>
-              <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const active = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
-                  return (
-                    <ListItemButton
-                      key={item.to}
-                      component={NavLink}
-                      to={item.to}
-                      onClick={() => setMobileOpen(false)}
-                      sx={{
-                        borderRadius: 2,
-                        py: 0.9,
-                        px: 1.5,
-                        borderLeft: active ? '3px solid #4F46E5' : '3px solid transparent',
-                        transition: 'background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease',
-                        bgcolor: active ? '#EEF2FF' : 'transparent',
-                        color: active ? '#3730A3' : 'text.secondary',
-                        '&:hover': { bgcolor: active ? '#EEF2FF' : '#F8FAFC', color: active ? '#3730A3' : 'primary.main' },
-                      }}
-                    >
-                      <ListItemIcon sx={{ minWidth: 32, color: active ? 'secondary.main' : '#64748B' }}>
-                        <Icon size={17} />
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={item.label}
-                        primaryTypographyProps={{ fontSize: 13.5, fontWeight: active ? 600 : 500 }}
-                      />
-                      {item.to === '/approvals' && pendingApprovals > 0 && (
-                        <Chip
-                          label={pendingApprovals}
-                          size="small"
-                          color="warning"
-                          sx={{ height: 20, fontSize: 11, fontWeight: 700, '& .MuiChip-label': { px: 0.75 } }}
-                        />
-                      )}
-                    </ListItemButton>
-                  );
-                })}
-              </List>
-            </Box>
-          );
-        })}
-      </Box>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 0' }}>
+        <Menu
+          mode="inline"
+          theme="dark"
+          selectedKeys={currentItem ? [currentItem.to] : []}
+          items={menuItems}
+          onClick={({ key }) => {
+            navigate(key);
+            setMobileOpen(false);
+          }}
+          style={{ border: 'none', background: 'transparent' }}
+        />
+      </div>
 
-      <Divider />
-      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Avatar sx={{ width: 34, height: 34, bgcolor: 'secondary.main', fontSize: 13, fontWeight: 700 }}>
-          {user?.name?.charAt(0)}
-        </Avatar>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="subtitle2" noWrap sx={{ lineHeight: 1.25 }}>
-            {user?.name}
-          </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
-            <Chip
-              size="small"
-              label={user?.role || 'USER'}
-              sx={{
-                height: 18,
-                fontSize: 10,
+      <Divider style={{ margin: 0, borderColor: 'rgba(148,163,184,0.14)' }} />
+      <div style={{ padding: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, background: 'rgba(148,163,184,0.08)', border: '1px solid rgba(148,163,184,0.14)' }}>
+          <Avatar
+            style={{
+              background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+              fontWeight: 700,
+              flexShrink: 0,
+              boxShadow: '0 4px 10px rgba(99,102,241,0.32)',
+            }}
+          >
+            {user?.name?.charAt(0)}
+          </Avatar>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3, color: '#F8FAFC' }}>
+              {user?.name}
+            </div>
+            <Tag
+              style={{
+                marginTop: 4,
+                marginInlineEnd: 0,
+                fontSize: 9.5,
+                lineHeight: '16px',
                 fontWeight: 700,
-                bgcolor: (ROLE_BADGE_COLORS[user?.role] || ROLE_BADGE_COLORS.EMPLOYEE).bg,
-                color: (ROLE_BADGE_COLORS[user?.role] || ROLE_BADGE_COLORS.EMPLOYEE).color,
-                border: `1px solid ${(ROLE_BADGE_COLORS[user?.role] || ROLE_BADGE_COLORS.EMPLOYEE).border}`,
-                '& .MuiChip-label': { px: 0.75 },
+                letterSpacing: '0.04em',
+                backgroundColor: roleStyle.bg,
+                color: roleStyle.color,
+                borderColor: roleStyle.border,
               }}
-            />
-          </Box>
-        </Box>
-        <IconButton size="small" onClick={logout} title="Sign Out" sx={{ color: 'text.secondary', '&:hover': { color: 'error.main', bgcolor: '#FEF2F2' } }}>
-          <LogOut size={16} />
-        </IconButton>
-      </Box>
-    </Box>
+            >
+              {user?.role || 'USER'}
+            </Tag>
+          </div>
+          <Tooltip title="Sign out">
+            <Button type="text" size="small" icon={<LogOut size={16} />} onClick={logout} style={{ color: '#94A3B8' }} />
+          </Tooltip>
+        </div>
+      </div>
+    </div>
   );
+
+  const orgOptions = (orgData || []).map((org) => ({
+    value: org.id,
+    label: `${org.name} ${org.isInternal ? '(HQ)' : '(Client)'}`,
+  }));
+  const orgValue = orgData?.some((org) => org.id === activeOrg?.id) ? activeOrg.id : undefined;
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, borderRight: '1px solid #E2E8F0', borderLeft: 'none' },
-        }}
-      >
-        {drawerContent}
-      </Drawer>
-
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width: DRAWER_WIDTH,
-          flexShrink: 0,
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, borderRight: '1px solid #E2E8F0', borderLeft: 'none' },
-        }}
-      >
-        {drawerContent}
-      </Drawer>
-
-      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <AppBar
-          position="sticky"
-          color="inherit"
-          sx={{ bgcolor: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)' }}
+    <Layout style={{ minHeight: '100vh', background: '#F6F7FB' }}>
+      {!isMobile ? (
+        <Sider
+          width={DRAWER_WIDTH}
+          theme="dark"
+          style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'hidden' }}
         >
-          <Toolbar sx={{ gap: 1.5, minHeight: 64 }}>
-            <IconButton onClick={() => setMobileOpen(true)} sx={{ display: { md: 'none' } }}>
-              <Menu size={20} />
-            </IconButton>
+          {sidebar}
+        </Sider>
+      ) : (
+        <Drawer
+          placement="left"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          width={DRAWER_WIDTH}
+          closable={false}
+          styles={{ body: { padding: 0, background: '#0B1220' } }}
+        >
+          {sidebar}
+        </Drawer>
+      )}
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, display: { xs: 'none', sm: 'block' } }}>
-              {currentLabel}
-            </Typography>
-            <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' }, my: 1.75 }} />
+      <Layout>
+        <Header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 10,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            borderBottom: '1px solid #EEF1F6',
+            background: 'rgba(255,255,255,0.82)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 1px 0 rgba(15,23,42,0.03)',
+            paddingInline: isMobile ? 16 : 28,
+          }}
+        >
+          {isMobile && (
+            <Button type="text" icon={<MenuIcon size={20} />} onClick={() => setMobileOpen(true)} />
+          )}
 
-            {user?.isMspOperator && orgData?.length > 0 ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                <Building2 size={16} color="#64748B" />
-                <Select
-                  size="small"
-                  value={orgData.some((o) => o.id === activeOrg?.id) ? activeOrg.id : ''}
-                  onChange={(e) => switchOrganization(e.target.value)}
-                  sx={{ minWidth: { xs: 140, sm: 230 }, maxWidth: { xs: 185, sm: 300 }, fontSize: 13, fontWeight: 600 }}
-                >
-                  {orgData.map((org) => (
-                    <MenuItem key={org.id} value={org.id} sx={{ fontSize: 13 }}>
-                      {org.name} {org.isInternal ? '(HQ)' : '(Client)'}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </Box>
-            ) : (
-              <Chip
-                icon={<Building2 size={14} />}
-                label={activeOrg?.name || 'Enterprise Workspace'}
-                variant="outlined"
+          <Typography.Text
+            strong
+            style={{
+              fontSize: 16,
+              letterSpacing: '-0.01em',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              minWidth: 0,
+              flex: isMobile ? 1 : 'none',
+            }}
+          >
+            {currentLabel}
+          </Typography.Text>
+          {!isMobile && <Divider type="vertical" style={{ height: 22, marginInline: 4 }} />}
+
+          {!isMobile && (user?.isMspOperator && orgOptions.length > 0 ? (
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <Building2 size={16} color="#64748B" />
+              <Select
                 size="small"
-                sx={{ maxWidth: { xs: 170, sm: 'none' } }}
+                value={orgValue}
+                onChange={switchOrganization}
+                options={orgOptions}
+                style={{ minWidth: 180, maxWidth: 280 }}
               />
-            )}
+            </span>
+          ) : (
+            <Tag icon={<Building2 size={14} />} style={{ maxWidth: 260, marginInlineEnd: 0 }}>
+              {activeOrg?.name || 'Enterprise Workspace'}
+            </Tag>
+          ))}
 
-            <Box sx={{ flex: 1 }} />
+          <span style={{ flex: 1 }} />
 
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<Search size={15} />}
-              onClick={() => setCmdOpen(true)}
-              sx={{ color: 'text.secondary', justifyContent: 'space-between', minWidth: { xs: 'auto', sm: 220 } }}
-            >
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                Quick search...
-              </Box>
-              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
-                Search
-              </Box>
-              <Chip
-                label="Ctrl+K"
-                size="small"
-                sx={{ height: 20, fontSize: 10, ml: 2, display: { xs: 'none', sm: 'inline-flex' } }}
-              />
-            </Button>
-          </Toolbar>
-        </AppBar>
+          <NotificationBell />
 
-        <Box component="main" sx={{ flex: 1, p: { xs: 2, md: 3.5 }, maxWidth: 1380, width: '100%', mx: 'auto' }}>
-          <Outlet />
-        </Box>
-      </Box>
+          <Button
+            icon={<Search size={15} />}
+            onClick={() => setCmdOpen(true)}
+            style={{ background: '#F5F6FA', borderColor: '#E5E9F0', color: '#64748B' }}
+          >
+            <span style={{ display: screens.sm ? 'inline' : 'none' }}>Quick search...</span>
+            <Tag style={{ marginInlineStart: 8, marginInlineEnd: 0, display: screens.sm ? 'inline' : 'none' }}>
+              Ctrl+K
+            </Tag>
+          </Button>
+        </Header>
+
+        <Content
+          style={{
+            padding: isMobile ? 16 : 28,
+            backgroundImage: 'radial-gradient(900px 320px at 12% -10%, rgba(99,102,241,0.07), transparent 60%)',
+          }}
+        >
+          <div key={location.pathname} className="af-page-enter" style={{ width: '100%', maxWidth: 1400, margin: '0 auto' }}>
+            <Outlet />
+          </div>
+        </Content>
+      </Layout>
 
       <CommandDialog open={cmdOpen} onClose={() => setCmdOpen(false)} />
-    </Box>
+    </Layout>
   );
 }
-

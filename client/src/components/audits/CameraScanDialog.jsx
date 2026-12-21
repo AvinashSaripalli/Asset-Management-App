@@ -1,15 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Box,
-  Typography,
-  Button,
-  Alert,
-  Stack,
-} from '@mui/material';
+import { Alert, Button, Flex, Modal, Typography } from 'antd';
 import { Camera, RefreshCw, Zap, Upload } from 'lucide-react';
 
 export default function CameraScanDialog({ open, onClose, onDetected }) {
@@ -133,63 +123,65 @@ export default function CameraScanDialog({ open, onClose, onDetected }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Camera size={18} /> Live Barcode / QR Scanner
-      </DialogTitle>
-      <DialogContent dividers>
-        {errorMsg && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {errorMsg}
-          </Alert>
-        )}
-        <Box
-          sx={{
-            position: 'relative',
-            bgcolor: '#020617',
-            borderRadius: 2,
-            overflow: 'hidden',
-            minHeight: 280,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <video ref={videoRef} playsInline muted style={{ width: '100%', maxHeight: 340, objectFit: 'cover' }} />
-          <Box
-            sx={{
-              position: 'absolute',
-              width: 200,
-              height: 200,
-              border: '2px solid rgba(79,70,229,0.85)',
-              borderRadius: 3,
-              pointerEvents: 'none',
-            }}
-          />
-        </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          Hold an asset QR tag inside the frame. Detected codes are verified automatically.
-        </Typography>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between' }}>
-        <Stack direction="row" spacing={1}>
-          <Button size="small" variant="outlined" startIcon={<RefreshCw size={14} />} onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}>
-            Flip Camera
-          </Button>
-          {torchSupported && (
-            <Button size="small" variant="outlined" startIcon={<Zap size={14} />} onClick={toggleTorch}>
-              {torchOn ? 'Flash Off' : 'Flash'}
+    <Modal
+      open={open}
+      onCancel={onClose}
+      width={640}
+      title={
+        <Flex align="center" gap={8}>
+          <Camera size={18} /> Live Barcode / QR Scanner
+        </Flex>
+      }
+      footer={
+        <Flex justify="space-between" align="center" wrap="wrap" gap={8} style={{ paddingTop: 4 }}>
+          <Flex gap={8} wrap="wrap">
+            <Button size="small" icon={<RefreshCw size={14} />} onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}>
+              Flip Camera
             </Button>
-          )}
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleImageUpload} />
-          <Button size="small" variant="outlined" startIcon={<Upload size={14} />} onClick={() => fileRef.current?.click()}>
-            Upload Photo
+            {torchSupported && (
+              <Button size="small" icon={<Zap size={14} />} onClick={toggleTorch}>
+                {torchOn ? 'Flash Off' : 'Flash'}
+              </Button>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleImageUpload} />
+            <Button size="small" icon={<Upload size={14} />} onClick={() => fileRef.current?.click()}>
+              Upload Photo
+            </Button>
+          </Flex>
+          <Button type="primary" onClick={onClose}>
+            Done
           </Button>
-        </Stack>
-        <Button variant="contained" onClick={onClose}>
-          Done
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </Flex>
+      }
+    >
+      {errorMsg && <Alert type="warning" showIcon message={errorMsg} style={{ marginBottom: 16 }} />}
+      <div
+        style={{
+          position: 'relative',
+          background: '#020617',
+          borderRadius: 8,
+          overflow: 'hidden',
+          minHeight: 280,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <video ref={videoRef} playsInline muted style={{ width: '100%', maxHeight: 340, objectFit: 'cover' }} />
+        <div
+          style={{
+            position: 'absolute',
+            width: 200,
+            height: 200,
+            border: '2px solid rgba(79,70,229,0.85)',
+            borderRadius: 8,
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+      <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+        Hold an asset QR tag inside the frame. Detected codes are verified automatically.
+      </Typography.Text>
+    </Modal>
   );
 }

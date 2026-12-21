@@ -57,6 +57,69 @@
     @apply !bg-white !text-slate-800 border border-slate-200 shadow-lg rounded-xl !max-w-md;
   }
 
+  /* Page transition used by AppShell on route change */
+  .af-page-enter {
+    animation: afPageEnter 0.28s ease-out;
+  }
+  @keyframes afPageEnter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Hover elevation for interactive cards */
+  .af-hover-card {
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+  }
+  @media (hover: hover) {
+    .af-hover-card:hover {
+      border-color: #c7d2fe !important;
+      box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.18);
+      transform: translateY(-1px);
+    }
+  }
+
+  /* Filter pills (Tag.CheckableTag) matching the design system */
+  .ant-tag-checkable {
+    border-radius: 999px !important;
+    border: 1px solid #e5e9f0 !important;
+    background: #ffffff !important;
+    color: #475569 !important;
+    font-weight: 600;
+    padding: 3px 12px !important;
+    line-height: 20px;
+    transition: all 0.15s ease;
+  }
+  .ant-tag-checkable:hover {
+    border-color: #c7d2fe !important;
+    color: #4338ca !important;
+    background: #eef2ff !important;
+  }
+  .ant-tag-checkable-checked,
+  .ant-tag-checkable-checked:hover {
+    border-color: #4f46e5 !important;
+    background: #4f46e5 !important;
+    color: #ffffff !important;
+  }
+
+  /* Print mode: hide chrome and interactive controls */
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+    body {
+      background: #ffffff !important;
+    }
+    .ant-layout-header,
+    .ant-layout-sider,
+    .ant-drawer {
+      display: none !important;
+    }
+    .ant-card {
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+  }
+
   /* Dark scrollbars (sidebar nav, notification lists) */
   .dark-scrollbar {
     scrollbar-width: thin;

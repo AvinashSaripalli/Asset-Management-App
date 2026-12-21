@@ -1,7 +1,7 @@
 import { generateTotp } from '../src/domain/totp.js';
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:5000/api';
-const EMAIL = 'manager@example.com';
+const EMAIL = 'sathishm@knadvisors.pro';
 const PASSWORD = 'Manager@123';
 
 class Session {
@@ -202,22 +202,34 @@ async function main() {
     check('authenticated session available for cleanup', cleanupAuth.status === 200, `${cleanupAuth.status}`);
     current = cleanupChallenge.session;
   } finally {
-    // Best-effort teardown: ensure the manager user is left without MFA
-    // enabled so that subsequent test suites (e.g. permission E2E) are not
-    // blocked.  Any error during teardown is silently ignored so the suite
-    // always exits cleanly.
+    // Teardown: leave the manager account without MFA so later suites and the
+    // demo quick-fill login keep working. Re-authenticate if the session was
+    // lost, then disable MFA with a fresh TOTP code.
     try {
-      // Only try if we have a current session reference
-      if (current) {
-        // Attempt login as manager to reset the session state
-        const login = await passwordLogin();
-        // We don't check the result – just completing the login request
-        // is enough to refresh the session cookies and clear the MFA flag
-        // in many cases.  If it fails, we simply move on.
-        await passwordLogin();
+      let session = current;
+      const me = session ? await call(session, '/auth/me') : { status: 401 };
+      if (me.status !== 200) {
+        const challenge = await passwordLogin();
+        if (challenge.response.data?.mfaRequired) {
+          const authed = await verify(challenge.session, generateTotp(secret));
+          session = authed.status === 200 ? challenge.session : null;
+        } else if (challenge.response.status === 200) {
+          session = challenge.session;
+        } else {
+          session = null;
+        }
+      }
+      if (session && enabled && secret) {
+        const disabled = await call(session, '/auth/mfa/disable', {
+          method: 'POST',
+          body: { password: PASSWORD, code: generateTotp(secret) },
+        });
+        if (disabled.status !== 200) {
+          console.warn(`MFA teardown failed: ${disabled.status} ${JSON.stringify(disabled.data)}`);
+        }
       }
     } catch (e) {
-      // Swallow all errors – the suite must never fail because of teardown.
+      console.warn(`MFA teardown error: ${e.message}`);
     }
   }
 

@@ -4,6 +4,7 @@ import { recordAudit } from '../utils/auditLogger.js';
 import { resolveApprovalPolicy } from '../domain/approvalPolicy.js';
 import { executeApprovedSubject, revertRejectedSubject } from '../domain/approvalExecution.js';
 import { evaluateDecisionEligibility } from '../domain/approvalEligibility.js';
+import { notifyRoles, notifyUsers } from '../utils/notify.js';
 
 const APPROVAL_INCLUDE = {
   stages: {
@@ -202,6 +203,18 @@ export async function createApprovalRequest(tx, input) {
     tx
   );
 
+  const firstStageRoles = resolved.stages[0]?.approverRoles || [];
+  await notifyRoles({
+    organizationId,
+    roles: firstStageRoles,
+    excludeUserIds: [requestedById, requestedForId],
+    type: 'ACTION',
+    title: `New ${subjectType} Approval Needed`,
+    message: summary,
+    link: '/approvals',
+    client: tx,
+  });
+
   return tx.approvalRequest.findUnique({
     where: { id: request.id },
     include: APPROVAL_INCLUDE,
@@ -281,11 +294,14 @@ export async function getApproval({ organizationId, user, requestId }) {
 
 export async function pendingApprovalCount({ organizationId, user }) {
   const rows = await prisma.approvalRequest.findMany({
-    where: { organizationId, status: 'PENDING' },
+    where: { organizationId, status: { in: ['PENDING', 'APPROVED'] } },
     include: APPROVAL_INCLUDE,
     take: 500,
   });
-  return rows.filter((request) => presentRequest(request, user).canDecide).length;
+  return rows.filter((request) => {
+    const p = presentRequest(request, user);
+    return p.canDecide || p.canReceiveProcurement || p.canProcessDisposal || p.canInspectReturn;
+  }).length;
 }
 
 export async function decideApproval({ organizationId, user, requestId, decision, comment = null, ipAddress = null }) {
@@ -363,6 +379,16 @@ export async function decideApproval({ organizationId, user, requestId, decision
         },
         tx
       );
+
+      await notifyUsers({
+        organizationId,
+        userIds: [request.requestedById, request.requestedForId],
+        type: 'WARNING',
+        title: `${request.subjectType} Request Rejected`,
+        message: `${request.summary}${comment ? ` — ${comment}` : ''}`,
+        link: '/approvals',
+        client: tx,
+      });
     } else {
       const approvalCount = stage.approvalCount + 1;
       const required = stage.mode === 'ALL' ? Math.max(1, stage.requiredApprovals) : 1;
@@ -423,6 +449,17 @@ export async function decideApproval({ organizationId, user, requestId, decision
             },
             tx
           );
+
+          await notifyRoles({
+            organizationId,
+            roles: nextStage.approverRoles,
+            excludeUserIds: [request.requestedById, request.requestedForId, user.id],
+            type: 'ACTION',
+            title: `${request.subjectType} Awaiting ${nextStage.name}`,
+            message: request.summary,
+            link: '/approvals',
+            client: tx,
+          });
         } else {
           if (TWO_PHASE_SUBJECTS.has(request.subjectType)) {
             await tx.approvalRequest.update({
@@ -445,6 +482,26 @@ export async function decideApproval({ organizationId, user, requestId, decision
               },
               tx
             );
+
+            await notifyRoles({
+              organizationId,
+              roles: [request.subjectType === 'PROCUREMENT' ? 'FINANCE' : 'IT'],
+              excludeUserIds: [user.id],
+              type: 'ACTION',
+              title: `${request.subjectType} Ready to Fulfill`,
+              message: request.summary,
+              link: '/approvals',
+              client: tx,
+            });
+            await notifyUsers({
+              organizationId,
+              userIds: [request.requestedById, request.requestedForId],
+              type: 'SUCCESS',
+              title: `${request.subjectType} Approved`,
+              message: `${request.summary} is approved and queued for fulfillment.`,
+              link: '/approvals',
+              client: tx,
+            });
           } else {
             await tx.approvalRequest.update({
               where: { id: request.id },
@@ -471,6 +528,16 @@ export async function decideApproval({ organizationId, user, requestId, decision
               },
               tx
             );
+
+            await notifyUsers({
+              organizationId,
+              userIds: [request.requestedById, request.requestedForId],
+              type: 'SUCCESS',
+              title: `${request.subjectType} Executed`,
+              message: request.summary,
+              link: '/approvals',
+              client: tx,
+            });
           }
         }
       }
@@ -590,6 +657,40 @@ export async function receiveProcurement({ organizationId, user, requestId, fulf
       },
     });
 
+    if (result.recoveryClaim) {
+      await notifyRoles({
+        organizationId,
+        roles: ['HR', 'FINANCE'],
+        excludeUserIds: [user.id],
+        type: 'WARNING',
+        title: 'Recovery Claim Logged on Return',
+        message: `${result.asset?.assetCode || 'Asset'}: ${result.recoveryClaim.description}`,
+        link: '/people',
+        client: tx,
+      });
+      if (result.recoveryClaim.userId) {
+        await notifyUsers({
+          organizationId,
+          userIds: [result.recoveryClaim.userId],
+          type: 'WARNING',
+          title: 'Asset Return Recovery Claim',
+          message: `A recovery claim was logged on ${result.asset?.assetCode || 'your returned asset'}.`,
+          link: '/my-workspace',
+          client: tx,
+        });
+      }
+    } else {
+      await notifyUsers({
+        organizationId,
+        userIds: [request.requestedById, request.requestedForId],
+        type: 'SUCCESS',
+        title: 'Return Inspection Completed',
+        message: `${result.asset?.assetCode || 'Asset'} returned cleanly to stock.`,
+        link: '/approvals',
+        client: tx,
+      });
+    }
+
     const updated = await tx.approvalRequest.findFirst({
       where: { id: request.id, organizationId },
       include: APPROVAL_INCLUDE,
@@ -643,6 +744,40 @@ export async function processDisposal({ organizationId, user, requestId, fulfill
         },
       },
     });
+
+    if (result.recoveryClaim) {
+      await notifyRoles({
+        organizationId,
+        roles: ['HR', 'FINANCE'],
+        excludeUserIds: [user.id],
+        type: 'WARNING',
+        title: 'Recovery Claim Logged on Return',
+        message: `${result.asset?.assetCode || 'Asset'}: ${result.recoveryClaim.description}`,
+        link: '/people',
+        client: tx,
+      });
+      if (result.recoveryClaim.userId) {
+        await notifyUsers({
+          organizationId,
+          userIds: [result.recoveryClaim.userId],
+          type: 'WARNING',
+          title: 'Asset Return Recovery Claim',
+          message: `A recovery claim was logged on ${result.asset?.assetCode || 'your returned asset'}.`,
+          link: '/my-workspace',
+          client: tx,
+        });
+      }
+    } else {
+      await notifyUsers({
+        organizationId,
+        userIds: [request.requestedById, request.requestedForId],
+        type: 'SUCCESS',
+        title: 'Return Inspection Completed',
+        message: `${result.asset?.assetCode || 'Asset'} returned cleanly to stock.`,
+        link: '/approvals',
+        client: tx,
+      });
+    }
 
     const updated = await tx.approvalRequest.findFirst({
       where: { id: request.id, organizationId },
@@ -708,6 +843,40 @@ export async function inspectReturn({ organizationId, user, requestId, inspectio
         },
       },
     });
+
+    if (result.recoveryClaim) {
+      await notifyRoles({
+        organizationId,
+        roles: ['HR', 'FINANCE'],
+        excludeUserIds: [user.id],
+        type: 'WARNING',
+        title: 'Recovery Claim Logged on Return',
+        message: `${result.asset?.assetCode || 'Asset'}: ${result.recoveryClaim.description}`,
+        link: '/people',
+        client: tx,
+      });
+      if (result.recoveryClaim.userId) {
+        await notifyUsers({
+          organizationId,
+          userIds: [result.recoveryClaim.userId],
+          type: 'WARNING',
+          title: 'Asset Return Recovery Claim',
+          message: `A recovery claim was logged on ${result.asset?.assetCode || 'your returned asset'}.`,
+          link: '/my-workspace',
+          client: tx,
+        });
+      }
+    } else {
+      await notifyUsers({
+        organizationId,
+        userIds: [request.requestedById, request.requestedForId],
+        type: 'SUCCESS',
+        title: 'Return Inspection Completed',
+        message: `${result.asset?.assetCode || 'Asset'} returned cleanly to stock.`,
+        link: '/approvals',
+        client: tx,
+      });
+    }
 
     const updated = await tx.approvalRequest.findFirst({
       where: { id: request.id, organizationId },

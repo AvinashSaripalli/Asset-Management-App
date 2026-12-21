@@ -1,31 +1,24 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  Tabs,
-  Tab,
-  Stack,
-  TextField,
-  MenuItem,
-  Button,
-  Chip,
-  Divider,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Alert,
-  Snackbar,
-  CircularProgress,
   Avatar,
+  Button,
+  Divider,
+  Flex,
+  Input,
+  Modal,
+  Select,
+  Spin,
   Switch,
-  FormControlLabel,
-} from '@mui/material';
-import { CheckCircle2, XCircle, Clock3, Inbox, FileText, Layers, Ban, PackageCheck, Trash2, ClipboardCheck } from 'lucide-react';
+  Tabs,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
+import { CheckCircle2, XCircle, Clock3, Inbox, FileText, Layers, Ban, PackageCheck, Trash2, ClipboardCheck, Search, ShoppingCart, Wrench } from 'lucide-react';
 import api from '../services/api';
+import { EmptyState, PageHeader, Section, StatCard, StatGrid, StatusChip } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useMoney } from '../hooks/useMoney';
 import { PERMISSIONS, can } from '../permissions';
@@ -38,26 +31,19 @@ const SUBJECT_LABELS = {
   DISPOSAL: 'Disposal',
 };
 
-const STATUS_COLORS = {
-  PENDING: 'warning',
-  APPROVED: 'info',
-  EXECUTED: 'success',
-  REJECTED: 'error',
-  CANCELLED: 'default',
-};
-
-const STAGE_COLORS = {
-  PENDING: 'default',
-  IN_REVIEW: 'warning',
-  APPROVED: 'success',
-  REJECTED: 'error',
-  SKIPPED: 'default',
+const SUBJECT_META = {
+  RETURN: { icon: PackageCheck, color: '#0891B2' },
+  REPAIR: { icon: Wrench, color: '#D97706' },
+  PROCUREMENT: { icon: ShoppingCart, color: '#4F46E5' },
+  DISPOSAL: { icon: Trash2, color: '#DC2626' },
 };
 
 function dateLabel(value) {
-  if (!value) return '—';
+  if (!value) return '-';
   return new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+const PANEL = { padding: 16, borderRadius: 14 };
 
 export default function ApprovalsPage() {
   const { user } = useAuth();
@@ -94,7 +80,6 @@ export default function ApprovalsPage() {
     notes: '',
   });
   const [errorMsg, setErrorMsg] = useState('');
-  const [toastMsg, setToastMsg] = useState('');
 
   const canViewAll = user?.role === 'ADMIN' || can(user, PERMISSIONS.APPROVAL_POLICY_MANAGE);
   const canFulfill = ['ADMIN', 'FINANCE', 'IT'].includes(user?.role);
@@ -143,7 +128,7 @@ export default function ApprovalsPage() {
       refresh(variables.id);
       setComment('');
       setErrorMsg('');
-      setToastMsg(variables.decision === 'APPROVE' ? 'Approval recorded' : 'Request rejected');
+      message.success(variables.decision === 'APPROVE' ? 'Approval recorded' : 'Request rejected');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Unable to record decision'),
   });
@@ -154,7 +139,7 @@ export default function ApprovalsPage() {
       refresh(variables.id);
       setCancelReason('');
       setErrorMsg('');
-      setToastMsg('Approval request cancelled');
+      message.success('Approval request cancelled');
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Unable to cancel request'),
   });
@@ -166,7 +151,7 @@ export default function ApprovalsPage() {
       const codes = (res.data?.assets || []).map((a) => a.assetCode).join(', ');
       setReceiveForm({ poNumber: '', invoiceNumber: '', actualUnitCost: '', locationId: '', warrantyEnd: '', serialsText: '', notes: '' });
       setErrorMsg('');
-      setToastMsg(`Received into stock: ${codes || 'Assets created'}`);
+      message.success(`Received into stock: ${codes || 'Assets created'}`);
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Unable to receive procurement'),
   });
@@ -177,7 +162,7 @@ export default function ApprovalsPage() {
       refresh(variables.id);
       setDisposalForm({ vendor: '', certificateRef: '', salvageValue: '', notes: '' });
       setErrorMsg('');
-      setToastMsg(`Disposal completed for ${res.data?.asset?.assetCode || 'asset'}`);
+      message.success(`Disposal completed for ${res.data?.asset?.assetCode || 'asset'}`);
     },
     onError: (err) => setErrorMsg(err.response?.data?.message || 'Unable to process disposal'),
   });
@@ -196,7 +181,7 @@ export default function ApprovalsPage() {
       });
       setErrorMsg('');
       const hasClaim = Boolean(res.data?.recoveryClaim);
-      setToastMsg(
+      message.success(
         hasClaim
           ? `Return inspected & recovery claim logged for ${res.data?.asset?.assetCode || 'asset'}`
           : `Clean return completed for ${res.data?.asset?.assetCode || 'asset'}`
@@ -206,6 +191,8 @@ export default function ApprovalsPage() {
   });
 
   const requests = listData?.requests || [];
+  const pendingInView = requests.filter((request) => request.status === 'PENDING').length;
+  const decidedInView = requests.filter((request) => ['APPROVED', 'EXECUTED', 'REJECTED'].includes(request.status)).length;
 
   const scopeTabs = useMemo(() => {
     const tabs = [
@@ -237,606 +224,514 @@ export default function ApprovalsPage() {
     activeRequest.status === 'PENDING' &&
     (activeRequest.isRequester || canViewAll);
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
-        <Box>
-          <Typography variant="h4">Approvals</Typography>
-          <Typography variant="body2">
-            Multi-level control for returns, repairs, procurement, and disposals
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Chip icon={<Clock3 size={14} />} label={`${pendingCount} awaiting you`} color={pendingCount ? 'warning' : 'default'} variant={pendingCount ? 'filled' : 'outlined'} />
-        </Stack>
-      </Box>
+  const inspectHasIssue = inspectForm.missingAccessoriesText.trim() ||
+    Number(inspectForm.damageOrShortageAmount || 0) > 0 ||
+    inspectForm.condition === 'DAMAGED';
 
-      <Card>
+  return (
+    <Flex vertical gap={20}>
+      <PageHeader
+        eyebrow="Workflow"
+        title="Approvals"
+        subtitle="Multi-level control for returns, repairs, procurement, and disposals."
+        actions={<Tag icon={<Clock3 size={14} />} color={pendingCount ? 'warning' : 'default'} bordered>{`${pendingCount} awaiting you`}</Tag>}
+      />
+
+      <StatGrid min={200}>
+        <StatCard icon={Inbox} label="Awaiting you" value={String(pendingCount)} sub="Across all workflows" />
+        <StatCard icon={Layers} label="In this view" value={String(requests.length)} sub="Matching current filters" color="#0891B2" />
+        <StatCard icon={Clock3} label="Open in view" value={String(pendingInView)} sub="Pending a decision" color="#D97706" />
+        <StatCard icon={CheckCircle2} label="Decided in view" value={String(decidedInView)} sub="Approved, rejected or executed" color="#059669" />
+      </StatGrid>
+
+      <Section flush>
         <Tabs
-          value={scope}
-          onChange={(_event, value) => {
+          activeKey={scope}
+          onChange={(value) => {
             setScope(value);
             setStatus('');
           }}
-          sx={{ px: 2, borderBottom: '1px solid #E2E8F0' }}
-        >
-          {scopeTabs.map((tab) => {
+          style={{ padding: '0 16px' }}
+          items={scopeTabs.map((tab) => {
             const Icon = tab.icon;
-            return (
-              <Tab
-                key={tab.value}
-                value={tab.value}
-                icon={<Icon size={15} />}
-                iconPosition="start"
-                label={tab.label}
-                sx={{ minHeight: 52, textTransform: 'none', fontWeight: 600 }}
-              />
-            );
+            return { key: tab.value, label: <Flex align="center" gap={6}><Icon size={15} />{tab.label}</Flex> };
           })}
-        </Tabs>
+        />
 
-        <CardContent sx={{ p: 2.5 }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-            <TextField
+        <div style={{ padding: 16 }}>
+          <Flex gap={12} wrap="wrap" style={{ marginBottom: 16 }}>
+            <Input
               size="small"
               placeholder="Search summary, asset, or person"
+              prefix={<Search size={15} color="#64748B" />}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              fullWidth
+              style={{ flex: 1, minWidth: 220 }}
             />
             {scope !== 'inbox' && (
-              <TextField
+              <Select
                 size="small"
-                select
-                label="Status"
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
-                sx={{ minWidth: 170 }}
-              >
-                <MenuItem value="">All statuses</MenuItem>
-                {['PENDING', 'APPROVED', 'EXECUTED', 'REJECTED', 'CANCELLED'].map((value) => (
-                  <MenuItem key={value} value={value}>
-                    {value}
-                  </MenuItem>
-                ))}
-              </TextField>
+                onChange={setStatus}
+                style={{ minWidth: 170 }}
+                options={[
+                  { value: '', label: 'All statuses' },
+                  ...['PENDING', 'APPROVED', 'EXECUTED', 'REJECTED', 'CANCELLED'].map((value) => ({ value, label: value })),
+                ]}
+              />
             )}
-            <TextField
+            <Select
               size="small"
-              select
-              label="Type"
               value={subjectType}
-              onChange={(event) => setSubjectType(event.target.value)}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value="">All types</MenuItem>
-              {Object.entries(SUBJECT_LABELS).map(([value, label]) => (
-                <MenuItem key={value} value={value}>
-                  {label}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Stack>
+              onChange={setSubjectType}
+              style={{ minWidth: 160 }}
+              options={[
+                { value: '', label: 'All types' },
+                ...Object.entries(SUBJECT_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+          </Flex>
 
           {isLoading ? (
-            <Box sx={{ py: 6, display: 'flex', justifyContent: 'center' }}>
-              <CircularProgress size={26} />
-            </Box>
+            <Flex justify="center" style={{ padding: '48px 0' }}>
+              <Spin />
+            </Flex>
           ) : requests.length === 0 ? (
-            <Box sx={{ py: 7, textAlign: 'center' }}>
-              <Inbox size={30} style={{ color: '#94A3B8' }} />
-              <Typography variant="subtitle1" sx={{ mt: 1, fontWeight: 600 }}>
-                Nothing waiting here
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {scope === 'inbox'
-                  ? 'When a request reaches a stage you can approve, it will appear here.'
-                  : 'No approval requests match the current filters.'}
-              </Typography>
-            </Box>
+            <EmptyState
+              icon={Inbox}
+              title="Nothing waiting here"
+              message={scope === 'inbox'
+                ? 'When a request reaches a stage you can approve, it will appear here.'
+                : 'No approval requests match the current filters.'}
+            />
           ) : (
-            <Stack spacing={1.25}>
-              {requests.map((request) => (
-                <Box
-                  key={request.id}
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    border: '1px solid #E2E8F0',
-                    bgcolor: '#FFFFFF',
-                    '&:hover': { borderColor: '#C7D2FE', bgcolor: '#FBFDFF' },
-                  }}
-                >
-                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} justifyContent="space-between">
-                    <Box sx={{ minWidth: 0 }}>
-                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.75, flexWrap: 'wrap' }}>
-                        <Chip size="small" label={SUBJECT_LABELS[request.subjectType]} variant="outlined" />
-                        <Chip size="small" label={request.status} color={STATUS_COLORS[request.status]} />
-                        <SlaChip slaState={request.slaState} elapsedHours={request.elapsedHours} slaHours={request.slaHours} />
-                        {request.currentStage && (
-                          <Chip
-                            size="small"
-                            label={`Stage ${request.currentStage.sequence}/${request.stages.length} · ${request.currentStage.name}`}
-                            sx={{ bgcolor: '#EEF2FF', color: '#3730A3' }}
-                          />
-                        )}
-                      </Stack>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                        {request.summary}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                        {request.asset ? `${request.asset.assetCode} · ${request.asset.name} · ` : ''}
-                        Requested by {request.requestedBy?.name || '—'}
-                        {request.requestedFor ? ` for ${request.requestedFor.name}` : ''}
-                      </Typography>
-                      {request.currentStage && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                          Approvers: {request.currentStage.approverRoles.join(', ') || '—'}
-                        </Typography>
-                      )}
-                    </Box>
-
-                    <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
-                      <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                          {request.amount !== null && request.amount !== undefined ? format(request.amount) : '—'}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {dateLabel(request.createdAt)}
-                        </Typography>
-                      </Box>
-                      <Button variant="outlined" size="small" onClick={() => openDetail(request.id)}>
-                        Review
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </Box>
-              ))}
-            </Stack>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={Boolean(selectedId)} onClose={closeDetail} fullWidth maxWidth="md">
-        <DialogTitle sx={{ pr: 6 }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Approval Request
-            </Typography>
-            {activeRequest && <Chip size="small" label={activeRequest.status} color={STATUS_COLORS[activeRequest.status]} />}
-            {activeRequest && <Chip size="small" label={SUBJECT_LABELS[activeRequest.subjectType]} variant="outlined" />}
-            {activeRequest && <SlaChip slaState={activeRequest.slaState} elapsedHours={activeRequest.elapsedHours} slaHours={activeRequest.slaHours} />}
-          </Stack>
-        </DialogTitle>
-        <DialogContent dividers>
-          {detailLoading || !activeRequest ? (
-            <Box sx={{ py: 5, display: 'flex', justifyContent: 'center' }}>
-              <CircularProgress size={24} />
-            </Box>
-          ) : (
-            <Stack spacing={2.25}>
-              {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
-
-              <ProcessChevron request={activeRequest} />
-
-              <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                  {activeRequest.summary}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Requested by {activeRequest.requestedBy?.name || '—'}
-                  {activeRequest.requestedFor ? ` on behalf of ${activeRequest.requestedFor.name}` : ''} ·{' '}
-                  {dateLabel(activeRequest.createdAt)}
-                </Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap' }}>
-                  {activeRequest.asset && <Chip size="small" label={`${activeRequest.asset.assetCode} · ${activeRequest.asset.name}`} />}
-                  {activeRequest.amount !== null && activeRequest.amount !== undefined && (
-                    <Chip size="small" label={format(activeRequest.amount)} />
-                  )}
-                  {activeRequest.policy && <Chip size="small" label={`Policy: ${activeRequest.policy.name}`} variant="outlined" />}
-                </Stack>
-              </Box>
-
-              <Divider />
-
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                  Approval Stages
-                </Typography>
-                <Stack spacing={1}>
-                  {activeRequest.stages.map((stage) => (
-                    <Box key={stage.id} sx={{ p: 1.5, borderRadius: 2, border: '1px solid #E2E8F0', bgcolor: '#FAFBFF' }}>
-                      <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ flexWrap: 'wrap' }}>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Avatar sx={{ width: 24, height: 24, fontSize: 12, bgcolor: '#3730A3' }}>{stage.sequence}</Avatar>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                            {stage.name}
-                          </Typography>
-                          <Chip size="small" label={stage.status} color={STAGE_COLORS[stage.status]} />
-                          <Chip size="small" label={stage.mode} variant="outlined" />
-                        </Stack>
-                        <Typography variant="caption" color="text.secondary">
-                          {stage.approverRoles.join(' / ') || '—'} · {stage.approvalCount}/{stage.mode === 'ALL' ? stage.requiredApprovals : 1} ·{' '}
-                          {dateLabel(stage.completedAt || stage.startedAt)}
-                        </Typography>
-                      </Stack>
-                      {stage.decisions.length > 0 && (
-                        <Stack spacing={0.5} sx={{ mt: 1 }}>
-                          {stage.decisions.map((decision) => (
-                            <Typography key={decision.id} variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                              {decision.decision === 'APPROVE' ? (
-                                <CheckCircle2 size={13} color="#16A34A" />
-                              ) : (
-                                <XCircle size={13} color="#DC2626" />
-                              )}
-                              <strong>{decision.actor?.name}</strong> {decision.decision === 'APPROVE' ? 'approved' : 'rejected'} ·{' '}
-                              {dateLabel(decision.createdAt)}
-                              {decision.comment ? ` · ${decision.comment}` : ''}
-                            </Typography>
-                          ))}
-                        </Stack>
-                      )}
-                    </Box>
-                  ))}
-                </Stack>
-              </Box>
-
-              {activeRequest.canInspectReturn ? (
-                <Box sx={{ p: 2, borderRadius: 2, border: '1px solid #BFDBFE', bgcolor: '#EFF6FF' }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75, color: '#1E3A8A' }}>
-                    <ClipboardCheck size={16} /> IT Return Physical Inspection
-                  </Typography>
-                  <Stack spacing={1.25}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={inspectForm.coreAssetPresent}
-                          onChange={(e) => setInspectForm({ ...inspectForm, coreAssetPresent: e.target.checked })}
-                        />
-                      }
-                      label={
-                        inspectForm.coreAssetPresent
-                          ? 'Core asset physically returned'
-                          : 'Core asset NOT returned (Mark LOST & log recovery claim)'
-                      }
-                    />
-                    {inspectForm.coreAssetPresent && (
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                        <TextField
-                          select
-                          size="small"
-                          label="Returned Condition"
-                          value={inspectForm.condition}
-                          onChange={(e) => setInspectForm({ ...inspectForm, condition: e.target.value })}
-                          fullWidth
-                        >
-                          {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((cond) => (
-                            <MenuItem key={cond} value={cond}>
-                              {cond}
-                            </MenuItem>
-                          ))}
-                        </TextField>
-                        <TextField
-                          select
-                          size="small"
-                          label="Restock Location (optional)"
-                          value={inspectForm.locationId}
-                          onChange={(e) => setInspectForm({ ...inspectForm, locationId: e.target.value })}
-                          fullWidth
-                        >
-                          <MenuItem value="">Keep existing location</MenuItem>
-                          {locations.map((loc) => (
-                            <MenuItem key={loc.id} value={loc.id}>
-                              {loc.name}
-                            </MenuItem>
-                          ))}
-                        </TextField>
-                      </Stack>
-                    )}
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                      <TextField
-                        size="small"
-                        label="Missing Accessories (comma-separated)"
-                        placeholder="e.g. Charger, Laptop Bag"
-                        value={inspectForm.missingAccessoriesText}
-                        onChange={(e) => setInspectForm({ ...inspectForm, missingAccessoriesText: e.target.value })}
-                        fullWidth
-                      />
-                      <TextField
-                        size="small"
-                        type="number"
-                        label="Shortage / Damage Amount"
-                        value={inspectForm.damageOrShortageAmount}
-                        onChange={(e) => setInspectForm({ ...inspectForm, damageOrShortageAmount: e.target.value })}
-                        fullWidth
-                      />
-                    </Stack>
-                    <TextField
-                      size="small"
-                      label="Inspection Notes"
-                      value={inspectForm.notes}
-                      onChange={(e) => setInspectForm({ ...inspectForm, notes: e.target.value })}
-                      multiline
-                      minRows={2}
-                      fullWidth
-                    />
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <Button
-                        variant="contained"
-                        color={
-                          !inspectForm.coreAssetPresent
-                            ? 'error'
-                            : inspectForm.missingAccessoriesText.trim() ||
-                                Number(inspectForm.damageOrShortageAmount || 0) > 0 ||
-                                inspectForm.condition === 'DAMAGED'
-                              ? 'warning'
-                              : 'primary'
-                        }
-                        startIcon={<ClipboardCheck size={16} />}
-                        disabled={inspectReturnMutation.isPending}
-                        onClick={() => {
-                          const missingAccessories = inspectForm.missingAccessoriesText
-                            .split(/[\n,]+/)
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          inspectReturnMutation.mutate({
-                            id: activeRequest.id,
-                            payload: {
-                              coreAssetPresent: inspectForm.coreAssetPresent,
-                              condition: inspectForm.condition,
-                              locationId: inspectForm.locationId || null,
-                              missingAccessories,
-                              damageOrShortageAmount: Number(inspectForm.damageOrShortageAmount || 0),
-                              notes: inspectForm.notes.trim() || null,
-                            },
-                          });
+            <Flex vertical gap={10}>
+              {requests.map((request) => {
+                const subject = SUBJECT_META[request.subjectType] || { icon: FileText, color: '#64748B' };
+                const SubjectIcon = subject.icon;
+                const stagePct = request.stages?.length
+                  ? Math.round(((request.currentStage?.sequence || request.stages.length) / request.stages.length) * 100)
+                  : request.status === 'PENDING' ? 0 : 100;
+                const requesterInitial = request.requestedBy?.name?.charAt(0) || '?';
+                return (
+                  <div
+                    key={request.id}
+                    className="af-hover-card"
+                    style={{ padding: 16, border: '1px solid #EEF1F6', borderRadius: 14, background: '#FFFFFF' }}
+                  >
+                    <Flex gap={14} align="flex-start" wrap>
+                      <div
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 12,
+                          background: `linear-gradient(140deg, ${subject.color}1F 0%, ${subject.color}0A 100%)`,
+                          border: `1px solid ${subject.color}24`,
+                          color: subject.color,
+                          display: 'grid',
+                          placeItems: 'center',
+                          flexShrink: 0,
                         }}
                       >
-                        {inspectReturnMutation.isPending
-                          ? 'Recording...'
-                          : !inspectForm.coreAssetPresent
-                            ? 'Report Missing Asset & Create Claim'
-                            : inspectForm.missingAccessoriesText.trim() ||
-                                Number(inspectForm.damageOrShortageAmount || 0) > 0 ||
-                                inspectForm.condition === 'DAMAGED'
-                              ? 'Complete Return & Log Recovery Claim'
-                              : 'Confirm Clean Return & Restock'}
-                      </Button>
-                    </Box>
-                  </Stack>
-                </Box>
-              ) : (
-                activeRequest.status === 'PENDING' && (
-                  <Box sx={{ p: 2, borderRadius: 2, border: '1px dashed #C7D2FE', bgcolor: '#F8FAFF' }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                      Decision
-                    </Typography>
-                    {activeRequest.canDecide ? (
-                      <Stack spacing={1.25}>
-                        <TextField
-                          label="Comment (optional)"
-                          value={comment}
-                          onChange={(event) => setComment(event.target.value)}
-                          multiline
-                          minRows={2}
-                          fullWidth
-                        />
-                        <Stack direction="row" spacing={1} justifyContent="flex-end">
-                          <Button
-                            color="error"
-                            variant="outlined"
-                            startIcon={<XCircle size={16} />}
-                            disabled={decideMutation.isPending}
-                            onClick={() => decideMutation.mutate({ id: activeRequest.id, decision: 'REJECT', comment })}
-                          >
-                            Reject
-                          </Button>
-                          <Button
-                            variant="contained"
-                            startIcon={<CheckCircle2 size={16} />}
-                            disabled={decideMutation.isPending}
-                            onClick={() => decideMutation.mutate({ id: activeRequest.id, decision: 'APPROVE', comment })}
-                          >
-                            Approve
-                          </Button>
-                        </Stack>
-                      </Stack>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        {activeRequest.decideBlockedReason || 'This stage is not awaiting your decision.'}
-                      </Typography>
-                    )}
-                  </Box>
-                )
-              )}
+                        <SubjectIcon size={19} />
+                      </div>
 
-              {activeRequest.canReceiveProcurement && (
-                <Box sx={{ p: 2, borderRadius: 2, border: '1px solid #A7F3D0', bgcolor: '#ECFDF5' }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75, color: '#065F46' }}>
-                    <PackageCheck size={16} /> Finance Goods Receipt & Capitalization
-                  </Typography>
-                  <Stack spacing={1.25}>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                      <TextField
-                        size="small"
-                        label="PO Number"
-                        value={receiveForm.poNumber}
-                        onChange={(e) => setReceiveForm({ ...receiveForm, poNumber: e.target.value })}
-                        fullWidth
-                      />
-                      <TextField
-                        size="small"
-                        label="Invoice Number"
-                        value={receiveForm.invoiceNumber}
-                        onChange={(e) => setReceiveForm({ ...receiveForm, invoiceNumber: e.target.value })}
-                        fullWidth
-                      />
-                    </Stack>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                      <TextField
-                        size="small"
-                        type="number"
-                        label="Actual Unit Cost (optional)"
-                        value={receiveForm.actualUnitCost}
-                        onChange={(e) => setReceiveForm({ ...receiveForm, actualUnitCost: e.target.value })}
-                        fullWidth
-                      />
-                      <TextField
-                        size="small"
-                        select
-                        label="Receiving Location"
-                        value={receiveForm.locationId}
-                        onChange={(e) => setReceiveForm({ ...receiveForm, locationId: e.target.value })}
-                        fullWidth
-                      >
-                        <MenuItem value="">Use request location</MenuItem>
-                        {locations.map((l) => (
-                          <MenuItem key={l.id} value={l.id}>
-                            {l.name}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    </Stack>
-                    <TextField
-                      size="small"
-                      label="Serial Numbers (comma or newline separated, optional)"
-                      value={receiveForm.serialsText}
-                      onChange={(e) => setReceiveForm({ ...receiveForm, serialsText: e.target.value })}
-                      multiline
-                      minRows={2}
-                      fullWidth
-                    />
-                    <Stack direction="row" justifyContent="flex-end">
-                      <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<PackageCheck size={16} />}
-                        disabled={receiveMutation.isPending}
-                        onClick={() =>
-                          receiveMutation.mutate({
-                            id: activeRequest.id,
-                            payload: {
-                              poNumber: receiveForm.poNumber || null,
-                              invoiceNumber: receiveForm.invoiceNumber || null,
-                              actualUnitCost: receiveForm.actualUnitCost !== '' ? Number(receiveForm.actualUnitCost) : undefined,
-                              locationId: receiveForm.locationId || null,
-                              serialNumbers: receiveForm.serialsText
-                                .split(/[\n,]+/)
-                                .map((s) => s.trim())
-                                .filter(Boolean),
-                              notes: receiveForm.notes || null,
-                            },
-                          })
-                        }
-                      >
-                        {receiveMutation.isPending ? 'Receiving...' : 'Receive & Create Stock Assets'}
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </Box>
-              )}
+                      <div style={{ flex: 1, minWidth: 220 }}>
+                        <Flex gap={8} align="center" wrap style={{ marginBottom: 6 }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: subject.color }}>
+                            {SUBJECT_LABELS[request.subjectType]}
+                          </span>
+                          <StatusChip status={request.status} />
+                          <SlaChip slaState={request.slaState} elapsedHours={request.elapsedHours} slaHours={request.slaHours} />
+                          {request.currentStage && (
+                            <Tag style={{ background: '#EEF2FF', color: '#3730A3', borderColor: '#C7D2FE' }}>
+                              {`Stage ${request.currentStage.sequence}/${request.stages?.length || '?'}`}
+                            </Tag>
+                          )}
+                        </Flex>
+                        <Typography.Text strong style={{ display: 'block', fontSize: 14.5 }}>{request.summary}</Typography.Text>
+                        <Flex gap={14} align="center" wrap style={{ marginTop: 4 }}>
+                          {request.asset && (
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {`${request.asset.assetCode} · ${request.asset.name}`}
+                            </Typography.Text>
+                          )}
+                          <Flex align="center" gap={6}>
+                            <Avatar size={18} style={{ background: '#E0E7FF', color: '#3730A3', fontSize: 10, fontWeight: 700 }}>
+                              {requesterInitial}
+                            </Avatar>
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {request.requestedBy?.name || '-'}
+                              {request.requestedFor ? ` for ${request.requestedFor.name}` : ''}
+                            </Typography.Text>
+                          </Flex>
+                        </Flex>
+                        {request.currentStage && (
+                          <div style={{ maxWidth: 420, marginTop: 10 }}>
+                            <Flex justify="space-between" style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600 }}>
+                              <span>{request.currentStage.name}</span>
+                              <span>{`${(request.currentStage.approverRoles || []).join(' / ') || '-'} · ${stagePct}%`}</span>
+                            </Flex>
+                            <div style={{ height: 5, borderRadius: 999, background: '#F1F5F9', overflow: 'hidden', marginTop: 4 }}>
+                              <div style={{ width: `${stagePct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #6366F1, #8B5CF6)' }} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
 
-              {activeRequest.canProcessDisposal && (
-                <Box sx={{ p: 2, borderRadius: 2, border: '1px solid #FECACA', bgcolor: '#FEF2F2' }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75, color: '#991B1B' }}>
-                    <Trash2 size={16} /> IT Disposal Execution
-                  </Typography>
-                  <Stack spacing={1.25}>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                      <TextField
-                        size="small"
-                        label="Recycler / Buyer Vendor"
-                        value={disposalForm.vendor}
-                        onChange={(e) => setDisposalForm({ ...disposalForm, vendor: e.target.value })}
-                        fullWidth
-                      />
-                      <TextField
-                        size="small"
-                        label="Wipe / Destruction Cert Ref"
-                        value={disposalForm.certificateRef}
-                        onChange={(e) => setDisposalForm({ ...disposalForm, certificateRef: e.target.value })}
-                        fullWidth
-                      />
-                    </Stack>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                      <TextField
-                        size="small"
-                        type="number"
-                        label="Final Salvage Value (optional)"
-                        value={disposalForm.salvageValue}
-                        onChange={(e) => setDisposalForm({ ...disposalForm, salvageValue: e.target.value })}
-                        fullWidth
-                      />
-                      <TextField
-                        size="small"
-                        label="Execution Notes"
-                        value={disposalForm.notes}
-                        onChange={(e) => setDisposalForm({ ...disposalForm, notes: e.target.value })}
-                        fullWidth
-                      />
-                    </Stack>
-                    <Stack direction="row" justifyContent="flex-end">
-                      <Button
-                        variant="contained"
-                        color="error"
-                        startIcon={<Trash2 size={16} />}
-                        disabled={disposeExecMutation.isPending}
-                        onClick={() =>
-                          disposeExecMutation.mutate({
-                            id: activeRequest.id,
-                            payload: {
-                              vendor: disposalForm.vendor || null,
-                              certificateRef: disposalForm.certificateRef || null,
-                              salvageValue: disposalForm.salvageValue !== '' ? Number(disposalForm.salvageValue) : undefined,
-                              notes: disposalForm.notes || null,
-                            },
-                          })
-                        }
-                      >
-                        {disposeExecMutation.isPending ? 'Processing...' : 'Complete Physical Disposal'}
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </Box>
-              )}
-
-              {activeRequest.status === 'PENDING' && canCancelActive && (
-                <Box sx={{ p: 2, borderRadius: 2, border: '1px solid #FEE2E2', bgcolor: '#FFF7F7' }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <Ban size={15} /> Cancel Request
-                  </Typography>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                    <TextField
-                      size="small"
-                      label="Cancellation reason (optional)"
-                      value={cancelReason}
-                      onChange={(event) => setCancelReason(event.target.value)}
-                      fullWidth
-                    />
-                    <Button
-                      color="error"
-                      variant="outlined"
-                      disabled={cancelMutation.isPending}
-                      onClick={() => cancelMutation.mutate({ id: activeRequest.id, reason: cancelReason })}
-                    >
-                      Cancel Request
-                    </Button>
-                  </Stack>
-                </Box>
-              )}
-            </Stack>
+                      <Flex vertical align="flex-end" gap={6} style={{ minWidth: 130 }}>
+                        <Typography.Text strong style={{ fontSize: 14 }}>
+                          {request.amount !== null && request.amount !== undefined ? format(request.amount) : 'No cost'}
+                        </Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>{dateLabel(request.createdAt)}</Typography.Text>
+                        <Button size="small" onClick={() => openDetail(request.id)}>Review</Button>
+                      </Flex>
+                    </Flex>
+                  </div>
+                );
+              })}
+            </Flex>
           )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeDetail}>Close</Button>
-        </DialogActions>
-      </Dialog>
+        </div>
+      </Section>
 
-      <Snackbar open={Boolean(toastMsg)} autoHideDuration={3000} onClose={() => setToastMsg('')}>
-        <Alert severity="success" onClose={() => setToastMsg('')}>
-          {toastMsg}
-        </Alert>
-      </Snackbar>
-    </Box>
+      <Modal
+        open={Boolean(selectedId)}
+        onCancel={closeDetail}
+        width={760}
+        title={
+          <Flex gap={8} align="center" wrap="wrap">
+            <Typography.Text strong style={{ fontSize: 16 }}>Approval Request</Typography.Text>
+            {activeRequest && <StatusChip status={activeRequest.status} />}
+            {activeRequest && <Tag bordered>{SUBJECT_LABELS[activeRequest.subjectType]}</Tag>}
+            {activeRequest && <SlaChip slaState={activeRequest.slaState} elapsedHours={activeRequest.elapsedHours} slaHours={activeRequest.slaHours} />}
+          </Flex>
+        }
+        footer={<Button onClick={closeDetail}>Close</Button>}
+      >
+        {detailLoading || !activeRequest ? (
+          <Flex justify="center" style={{ padding: '40px 0' }}>
+            <Spin />
+          </Flex>
+        ) : (
+          <Flex vertical gap={18}>
+            {errorMsg && <Alert type="error" showIcon message={errorMsg} />}
+
+            <ProcessChevron request={activeRequest} />
+
+            <div>
+              <Typography.Text strong style={{ display: 'block', fontSize: 16 }}>{activeRequest.summary}</Typography.Text>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
+                Requested by {activeRequest.requestedBy?.name || '-'}
+                {activeRequest.requestedFor ? ` on behalf of ${activeRequest.requestedFor.name}` : ''} ·{' '}
+                {dateLabel(activeRequest.createdAt)}
+              </Typography.Text>
+              <Flex gap={8} wrap="wrap" style={{ marginTop: 8 }}>
+                {activeRequest.asset && <Tag>{`${activeRequest.asset.assetCode} · ${activeRequest.asset.name}`}</Tag>}
+                {activeRequest.amount !== null && activeRequest.amount !== undefined && <Tag>{format(activeRequest.amount)}</Tag>}
+                {activeRequest.policy && <Tag bordered>{`Policy: ${activeRequest.policy.name}`}</Tag>}
+              </Flex>
+            </div>
+
+            <Divider style={{ margin: 0 }} />
+
+            <div>
+              <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Approval Stages</Typography.Text>
+              <Flex vertical gap={8}>
+                {(activeRequest.stages || []).map((stage) => (
+                  <div key={stage.id} style={{ ...PANEL, border: '1px solid #EEF1F6', background: '#FAFBFF' }}>
+                    <Flex gap={8} align="center" justify="space-between" wrap="wrap">
+                      <Flex gap={8} align="center" wrap="wrap">
+                        <Avatar size={24} style={{ background: '#3730A3', fontSize: 12 }}>{stage.sequence}</Avatar>
+                        <Typography.Text strong>{stage.name}</Typography.Text>
+                        <StatusChip status={stage.status} />
+                        <Tag bordered>{stage.mode}</Tag>
+                      </Flex>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {`${(stage.approverRoles || []).join(' / ') || '-'} · ${stage.approvalCount}/${stage.mode === 'ALL' ? stage.requiredApprovals : 1} · ${dateLabel(stage.completedAt || stage.startedAt)}`}
+                      </Typography.Text>
+                    </Flex>
+                    {(stage.decisions || []).length > 0 && (
+                      <Flex vertical gap={4} style={{ marginTop: 8 }}>
+                        {(stage.decisions || []).map((decision) => (
+                          <Typography.Text key={decision.id} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                            {decision.decision === 'APPROVE'
+                              ? <CheckCircle2 size={13} color="#16A34A" />
+                              : <XCircle size={13} color="#DC2626" />}
+                            <strong>{decision.actor?.name}</strong> {decision.decision === 'APPROVE' ? 'approved' : 'rejected'} ·{' '}
+                            {dateLabel(decision.createdAt)}
+                            {decision.comment ? ` · ${decision.comment}` : ''}
+                          </Typography.Text>
+                        ))}
+                      </Flex>
+                    )}
+                  </div>
+                ))}
+              </Flex>
+            </div>
+
+            {activeRequest.canInspectReturn ? (
+              <div style={{ ...PANEL, border: '1px solid #BFDBFE', background: '#EFF6FF' }}>
+                <Flex align="center" gap={6} style={{ marginBottom: 8, color: '#1E3A8A' }}>
+                  <ClipboardCheck size={16} />
+                  <Typography.Text strong style={{ color: '#1E3A8A' }}>IT Return Physical Inspection</Typography.Text>
+                </Flex>
+                <Flex vertical gap={12}>
+                  <Flex align="center" gap={8}>
+                    <Switch
+                      checked={inspectForm.coreAssetPresent}
+                      onChange={(checked) => setInspectForm({ ...inspectForm, coreAssetPresent: checked })}
+                    />
+                    <Typography.Text style={{ fontSize: 13 }}>
+                      {inspectForm.coreAssetPresent
+                        ? 'Core asset physically returned'
+                        : 'Core asset NOT returned (Mark LOST & log recovery claim)'}
+                    </Typography.Text>
+                  </Flex>
+                  {inspectForm.coreAssetPresent && (
+                    <Flex gap={12} wrap="wrap">
+                      <Select
+                        size="small"
+                        value={inspectForm.condition}
+                        onChange={(v) => setInspectForm({ ...inspectForm, condition: v })}
+                        style={{ flex: 1, minWidth: 160 }}
+                        options={['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((cond) => ({ value: cond, label: `Condition: ${cond}` }))}
+                      />
+                      <Select
+                        size="small"
+                        value={inspectForm.locationId}
+                        onChange={(v) => setInspectForm({ ...inspectForm, locationId: v })}
+                        style={{ flex: 1, minWidth: 160 }}
+                        options={[{ value: '', label: 'Keep existing location' }, ...locations.map((loc) => ({ value: loc.id, label: loc.name }))]}
+                      />
+                    </Flex>
+                  )}
+                  <Flex gap={12} wrap="wrap">
+                    <Input
+                      size="small"
+                      placeholder="Missing accessories (comma-separated)"
+                      value={inspectForm.missingAccessoriesText}
+                      onChange={(e) => setInspectForm({ ...inspectForm, missingAccessoriesText: e.target.value })}
+                      style={{ flex: 1, minWidth: 180 }}
+                    />
+                    <Input
+                      size="small"
+                      type="number"
+                      placeholder="Shortage / damage amount"
+                      value={inspectForm.damageOrShortageAmount}
+                      onChange={(e) => setInspectForm({ ...inspectForm, damageOrShortageAmount: e.target.value })}
+                      style={{ flex: 1, minWidth: 160 }}
+                    />
+                  </Flex>
+                  <Input.TextArea
+                    size="small"
+                    placeholder="Inspection notes"
+                    value={inspectForm.notes}
+                    onChange={(e) => setInspectForm({ ...inspectForm, notes: e.target.value })}
+                    autoSize={{ minRows: 2 }}
+                  />
+                  <Flex justify="flex-end">
+                    <Button
+                      type="primary"
+                      danger={!inspectForm.coreAssetPresent}
+                      icon={<ClipboardCheck size={16} />}
+                      loading={inspectReturnMutation.isPending}
+                      disabled={inspectReturnMutation.isPending}
+                      onClick={() => {
+                        const missingAccessories = inspectForm.missingAccessoriesText
+                          .split(/[\n,]+/)
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        inspectReturnMutation.mutate({
+                          id: activeRequest.id,
+                          payload: {
+                            coreAssetPresent: inspectForm.coreAssetPresent,
+                            condition: inspectForm.condition,
+                            locationId: inspectForm.locationId || null,
+                            missingAccessories,
+                            damageOrShortageAmount: Number(inspectForm.damageOrShortageAmount || 0),
+                            notes: inspectForm.notes.trim() || null,
+                          },
+                        });
+                      }}
+                    >
+                      {inspectReturnMutation.isPending
+                        ? 'Recording...'
+                        : !inspectForm.coreAssetPresent
+                          ? 'Report Missing Asset & Create Claim'
+                          : inspectHasIssue
+                            ? 'Complete Return & Log Recovery Claim'
+                            : 'Confirm Clean Return & Restock'}
+                    </Button>
+                  </Flex>
+                </Flex>
+              </div>
+            ) : (
+              activeRequest.status === 'PENDING' && (
+                <div style={{ ...PANEL, border: '1px dashed #C7D2FE', background: '#F8FAFF' }}>
+                  <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Decision</Typography.Text>
+                  {activeRequest.canDecide ? (
+                    <Flex vertical gap={12}>
+                      <Input.TextArea
+                        placeholder="Comment (optional)"
+                        value={comment}
+                        onChange={(event) => setComment(event.target.value)}
+                        autoSize={{ minRows: 2 }}
+                      />
+                      <Flex gap={8} justify="flex-end">
+                        <Button
+                          danger
+                          icon={<XCircle size={16} />}
+                          disabled={decideMutation.isPending}
+                          onClick={() => decideMutation.mutate({ id: activeRequest.id, decision: 'REJECT', comment })}
+                        >
+                          Reject
+                        </Button>
+                        <Button
+                          type="primary"
+                          icon={<CheckCircle2 size={16} />}
+                          disabled={decideMutation.isPending}
+                          onClick={() => decideMutation.mutate({ id: activeRequest.id, decision: 'APPROVE', comment })}
+                        >
+                          Approve
+                        </Button>
+                      </Flex>
+                    </Flex>
+                  ) : (
+                    <Typography.Text type="secondary">
+                      {activeRequest.decideBlockedReason || 'This stage is not awaiting your decision.'}
+                    </Typography.Text>
+                  )}
+                </div>
+              )
+            )}
+
+            {activeRequest.canReceiveProcurement && (
+              <div style={{ ...PANEL, border: '1px solid #A7F3D0', background: '#ECFDF5' }}>
+                <Flex align="center" gap={6} style={{ marginBottom: 8 }}>
+                  <PackageCheck size={16} color="#065F46" />
+                  <Typography.Text strong style={{ color: '#065F46' }}>Finance Goods Receipt & Capitalization</Typography.Text>
+                </Flex>
+                <Flex vertical gap={12}>
+                  <Flex gap={12} wrap="wrap">
+                    <Input size="small" placeholder="PO Number" value={receiveForm.poNumber} onChange={(e) => setReceiveForm({ ...receiveForm, poNumber: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                    <Input size="small" placeholder="Invoice Number" value={receiveForm.invoiceNumber} onChange={(e) => setReceiveForm({ ...receiveForm, invoiceNumber: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                  </Flex>
+                  <Flex gap={12} wrap="wrap">
+                    <Input size="small" type="number" placeholder="Actual unit cost (optional)" value={receiveForm.actualUnitCost} onChange={(e) => setReceiveForm({ ...receiveForm, actualUnitCost: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                    <Select
+                      size="small"
+                      value={receiveForm.locationId}
+                      onChange={(v) => setReceiveForm({ ...receiveForm, locationId: v })}
+                      style={{ flex: 1, minWidth: 160 }}
+                      options={[{ value: '', label: 'Use request location' }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
+                    />
+                  </Flex>
+                  <Input.TextArea
+                    size="small"
+                    placeholder="Serial numbers (comma or newline separated, optional)"
+                    value={receiveForm.serialsText}
+                    onChange={(e) => setReceiveForm({ ...receiveForm, serialsText: e.target.value })}
+                    autoSize={{ minRows: 2 }}
+                  />
+                  <Flex justify="flex-end">
+                    <Button
+                      type="primary"
+                      icon={<PackageCheck size={16} />}
+                      loading={receiveMutation.isPending}
+                      disabled={receiveMutation.isPending}
+                      onClick={() =>
+                        receiveMutation.mutate({
+                          id: activeRequest.id,
+                          payload: {
+                            poNumber: receiveForm.poNumber || null,
+                            invoiceNumber: receiveForm.invoiceNumber || null,
+                            actualUnitCost: receiveForm.actualUnitCost !== '' ? Number(receiveForm.actualUnitCost) : undefined,
+                            locationId: receiveForm.locationId || null,
+                            serialNumbers: receiveForm.serialsText
+                              .split(/[\n,]+/)
+                              .map((s) => s.trim())
+                              .filter(Boolean),
+                            notes: receiveForm.notes || null,
+                          },
+                        })
+                      }
+                    >
+                      {receiveMutation.isPending ? 'Receiving...' : 'Receive & Create Stock Assets'}
+                    </Button>
+                  </Flex>
+                </Flex>
+              </div>
+            )}
+
+            {activeRequest.canProcessDisposal && (
+              <div style={{ ...PANEL, border: '1px solid #FECACA', background: '#FEF2F2' }}>
+                <Flex align="center" gap={6} style={{ marginBottom: 8 }}>
+                  <Trash2 size={16} color="#991B1B" />
+                  <Typography.Text strong style={{ color: '#991B1B' }}>IT Disposal Execution</Typography.Text>
+                </Flex>
+                <Flex vertical gap={12}>
+                  <Flex gap={12} wrap="wrap">
+                    <Input size="small" placeholder="Recycler / Buyer Vendor" value={disposalForm.vendor} onChange={(e) => setDisposalForm({ ...disposalForm, vendor: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                    <Input size="small" placeholder="Wipe / Destruction Cert Ref" value={disposalForm.certificateRef} onChange={(e) => setDisposalForm({ ...disposalForm, certificateRef: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                  </Flex>
+                  <Flex gap={12} wrap="wrap">
+                    <Input size="small" type="number" placeholder="Final salvage value (optional)" value={disposalForm.salvageValue} onChange={(e) => setDisposalForm({ ...disposalForm, salvageValue: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                    <Input size="small" placeholder="Execution notes" value={disposalForm.notes} onChange={(e) => setDisposalForm({ ...disposalForm, notes: e.target.value })} style={{ flex: 1, minWidth: 160 }} />
+                  </Flex>
+                  <Flex justify="flex-end">
+                    <Button
+                      danger
+                      type="primary"
+                      icon={<Trash2 size={16} />}
+                      loading={disposeExecMutation.isPending}
+                      disabled={disposeExecMutation.isPending}
+                      onClick={() =>
+                        disposeExecMutation.mutate({
+                          id: activeRequest.id,
+                          payload: {
+                            vendor: disposalForm.vendor || null,
+                            certificateRef: disposalForm.certificateRef || null,
+                            salvageValue: disposalForm.salvageValue !== '' ? Number(disposalForm.salvageValue) : undefined,
+                            notes: disposalForm.notes || null,
+                          },
+                        })
+                      }
+                    >
+                      {disposeExecMutation.isPending ? 'Processing...' : 'Complete Physical Disposal'}
+                    </Button>
+                  </Flex>
+                </Flex>
+              </div>
+            )}
+
+            {activeRequest.status === 'PENDING' && canCancelActive && (
+              <div style={{ ...PANEL, border: '1px solid #FEE2E2', background: '#FFF7F7' }}>
+                <Flex align="center" gap={6} style={{ marginBottom: 8 }}>
+                  <Ban size={15} />
+                  <Typography.Text strong>Cancel Request</Typography.Text>
+                </Flex>
+                <Flex gap={8} wrap="wrap">
+                  <Input
+                    size="small"
+                    placeholder="Cancellation reason (optional)"
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    style={{ flex: 1, minWidth: 200 }}
+                  />
+                  <Button
+                    danger
+                    disabled={cancelMutation.isPending}
+                    onClick={() => cancelMutation.mutate({ id: activeRequest.id, reason: cancelReason })}
+                  >
+                    Cancel Request
+                  </Button>
+                </Flex>
+              </div>
+            )}
+          </Flex>
+        )}
+      </Modal>
+    </Flex>
   );
 }

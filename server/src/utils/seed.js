@@ -52,11 +52,11 @@ export async function seed() {
 
   // 2. Operational Stakeholders (Logins)
   const operators = [
-    { name: 'Suresh Kumar', email: 'admin@example.com', pass: 'Admin@123', role: 'ADMIN', designation: 'Asset Governance Lead', isMspOperator: true },
-    { name: 'Kiran Reddy', email: 'it@example.com', pass: 'It@12345', role: 'IT', designation: 'IT Infrastructure Lead', isMspOperator: true },
-    { name: 'Pooja Verma', email: 'hr@example.com', pass: 'Hr@12345', role: 'HR', designation: 'People Operations', isMspOperator: false },
-    { name: 'Deepak Mehta', email: 'finance@example.com', pass: 'Finance@123', role: 'FINANCE', designation: 'Finance Controller', isMspOperator: false },
-    { name: 'Ananya Roy', email: 'manager@example.com', pass: 'Manager@123', role: 'MANAGER', designation: 'Operations Manager', isMspOperator: true },
+    { name: 'Avinash S', email: 'avinashs@knadvisors.pro', pass: 'Admin@123', role: 'ADMIN', designation: 'Asset Governance Lead', isMspOperator: true },
+    { name: 'IT Support', email: 'itsupport@knadvisors.pro', pass: 'It@12345', role: 'IT', designation: 'IT Infrastructure Lead', isMspOperator: true },
+    { name: 'Avinash Saripalli', email: 'avinashsaripalli2000@gmail.com', pass: 'Hr@12345', role: 'HR', designation: 'People Operations', isMspOperator: false },
+    { name: 'Prince Avinash', email: 'princeavinash2000@gmail.com', pass: 'Finance@123', role: 'FINANCE', designation: 'Finance Controller', isMspOperator: false },
+    { name: 'Sathish M', email: 'sathishm@knadvisors.pro', pass: 'Manager@123', role: 'MANAGER', designation: 'Operations Manager', isMspOperator: true },
   ];
 
   let adminUser = null;

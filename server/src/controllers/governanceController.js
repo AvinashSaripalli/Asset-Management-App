@@ -2,6 +2,7 @@ import { z } from 'zod';
 import prisma from '../config/db.js';
 import { withTransaction } from '../config/tenant.js';
 import { recordAudit } from '../utils/auditLogger.js';
+import { notifyUsers } from '../utils/notify.js';
 
 const vendorSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -278,6 +279,18 @@ export const assignLicenseSeat = async (req, res, next) => {
         ipAddress: req.ip,
         client: tx,
       });
+
+      if (created.user?.id) {
+        await notifyUsers({
+          organizationId: req.organizationId,
+          userIds: [created.user.id],
+          type: 'INFO',
+          title: 'Software License Assigned',
+          message: `You were assigned a seat for ${license.name}.`,
+          link: '/my-workspace',
+          client: tx,
+        });
+      }
 
       return created;
     });
